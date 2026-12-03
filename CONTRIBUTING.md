@@ -74,7 +74,7 @@ Antes de que la rama `qa` pase o devuelva cambios hacia `develop` (por ejemplo, 
 3. **Aislar datos y puerto:** verificar que `db.json` parte de un estado controlado y arrancar el servidor (`npm start` o `npx json-server db.json --static ./public -p 3100`) en un entorno sin procesos previos en conflicto.
 4. **Ejecutar la batería de validación funcional completa:**
    - Comprobar carga de la interfaz web, diseño responsive y estado del servidor.
-   - Probar operaciones CRUD (`GET`, `POST`, `PUT`, `DELETE`) sobre todas las colecciones (`programas`, `aprendices`, `instructores`, `cursos`, `matriculas`, `calificaciones`) y el módulo **Centro JSON**.
+   - Probar operaciones CRUD y actualizaciones parciales (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) sobre todas las colecciones (`programas`, `aprendices`, `instructores`, `cursos`, `matriculas`, `calificaciones`), validación de duplicados, captura controlada de `404 Not Found` y el módulo **Centro JSON**.
    - Verificar ausencia de errores en la consola del navegador y en la salida del servidor.
 5. **Limpiar el entorno aislado tras concluir:**
    ```bash

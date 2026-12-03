@@ -29,6 +29,7 @@ tipo(alcance): descripción corta
 - `feat(auth): add login form`
 - `fix(api): handle null token`
 - `feat(centro-json): agregar plantilla de consulta para matriculas`
+- `feat(aprendices): alternar estado activo e inactivo mediante PATCH`
 - `fix(db): validar campos obligatorios antes de guardar en db.json`
 - `style(responsive): ajustar menú lateral deslizable en pantallas móviles`
 - `docs(changelog): registrar cambios promovidos de develop a qa`

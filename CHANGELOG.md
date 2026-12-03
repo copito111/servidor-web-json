@@ -10,7 +10,14 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
+### Corregido (`fix`)
+- `fix(validacion):` sincronización obligatoria con el servidor (`syncStateFromServer`) antes de validar formularios o importaciones masivas, evitando documentos duplicados con datos desactualizados o dentro del mismo lote JSON.
+
+### Agregado (`feat`)
+- `feat(centro-json):` validación estricta de colecciones permitidas, estructura de objetos, campos obligatorios, rangos e integridad de relaciones al importar registros desde el Centro JSON (`buildImportOperations`, `validateImportBatch`).
+
 ### Mantenimiento y Documentación (`chore` / `docs`)
+- `docs(readme):` inclusión explícita del método `PATCH` en [`README.md`](README.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`docs/COMMITS.md`](docs/COMMITS.md), junto con evidencias reales de ejecución, logs del servidor y persistencia en [`db.json`](db.json).
 - `chore(release):` sincronización de `"version": "1.1.0"` en [`package.json`](package.json) y registro oficial en `CHANGELOG.md` de los intercambios `PR #3`, `PR #4`, `PR #5`, `PR #6` y el release [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0).
 
 ---

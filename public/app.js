@@ -454,9 +454,161 @@ function populateSelects() {
 // ==================== VALIDACIONES E INTEGRIDAD RELACIONAL ====================
 
 const VALID_COLLECTIONS = ['programas', 'aprendices', 'instructores', 'cursos', 'matriculas', 'calificaciones'];
+const IMPORT_ORDER = ['programas', 'instructores', 'aprendices', 'cursos', 'matriculas', 'calificaciones'];
+
+const COLLECTION_SCHEMAS = {
+  aprendices: {
+    allowedFields: ['id', 'documento', 'nombres', 'apellidos', 'correo', 'telefono', 'fechaNacimiento', 'ciudad', 'estado'],
+    requiredFields: ['documento', 'nombres', 'apellidos', 'correo'],
+    stringFields: ['documento', 'nombres', 'apellidos', 'correo', 'telefono', 'fechaNacimiento', 'ciudad', 'estado'],
+    dateFields: ['fechaNacimiento'],
+    enumFields: { estado: ['Activo', 'Inactivo'] }
+  },
+  programas: {
+    allowedFields: ['id', 'nombre', 'codigo', 'nivel', 'duracion', 'estado'],
+    requiredFields: ['nombre', 'codigo', 'nivel', 'duracion'],
+    stringFields: ['nombre', 'codigo', 'nivel'],
+    integerFields: ['duracion'],
+    booleanFields: ['estado'],
+    enumFields: { nivel: ['Tecnólogo', 'Técnico', 'Especialización', 'Curso Corto'] }
+  },
+  instructores: {
+    allowedFields: ['id', 'documento', 'nombres', 'apellidos', 'correo', 'especialidad', 'estado'],
+    requiredFields: ['documento', 'nombres', 'apellidos', 'correo', 'especialidad'],
+    stringFields: ['documento', 'nombres', 'apellidos', 'correo', 'especialidad'],
+    booleanFields: ['estado']
+  },
+  cursos: {
+    allowedFields: ['id', 'nombre', 'descripcion', 'horas', 'instructorId', 'estado'],
+    requiredFields: ['nombre', 'horas'],
+    stringFields: ['nombre', 'descripcion', 'estado'],
+    integerFields: ['horas'],
+    idRefFields: ['instructorId'],
+    enumFields: { estado: ['Disponible', 'En Curso', 'Cerrado'] }
+  },
+  matriculas: {
+    allowedFields: ['id', 'aprendizId', 'cursoId', 'fechaMatricula', 'estado'],
+    requiredFields: ['aprendizId', 'cursoId', 'fechaMatricula'],
+    stringFields: ['fechaMatricula', 'estado'],
+    dateFields: ['fechaMatricula'],
+    idRefFields: ['aprendizId', 'cursoId'],
+    enumFields: { estado: ['Matriculado', 'Finalizado', 'Retirado'] }
+  },
+  calificaciones: {
+    allowedFields: ['id', 'matriculaId', 'nota', 'observacion', 'fecha'],
+    requiredFields: ['matriculaId', 'nota', 'fecha'],
+    stringFields: ['observacion', 'fecha'],
+    numberFields: ['nota'],
+    dateFields: ['fecha'],
+    idRefFields: ['matriculaId']
+  }
+};
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidIsoDate(value) {
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return false;
+  const [y, m, d] = trimmed.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function parseStrictInteger(raw) {
+  const trimmed = String(raw ?? '').trim();
+  return /^-?\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+}
+
+function parseStrictFloat(raw) {
+  const trimmed = String(raw ?? '').trim();
+  return /^-?\d+(\.\d+)?$/.test(trimmed) ? Number(trimmed) : NaN;
+}
+
+function validateSchemaAndTypes(collection, rawItem) {
+  const schema = COLLECTION_SCHEMAS[collection];
+  if (!schema) {
+    return `Colección no permitida "${collection}".`;
+  }
+  if (!isPlainObject(rawItem)) {
+    return `Cada registro de "${collection}" debe ser un objeto JSON válido.`;
+  }
+
+  const keys = Object.keys(rawItem);
+  const unknownKeys = keys.filter(k => !schema.allowedFields.includes(k));
+  if (unknownKeys.length > 0) {
+    return `Campo(s) desconocido(s) en ${collection}: ${unknownKeys.join(', ')}.`;
+  }
+
+  if (rawItem.id !== undefined && rawItem.id !== null) {
+    const validId = typeof rawItem.id === 'string' || (typeof rawItem.id === 'number' && Number.isFinite(rawItem.id));
+    if (!validId || String(rawItem.id).trim() === '') {
+      return `Tipo inválido en ${collection}.id: debe ser texto o número no vacío.`;
+    }
+  }
+
+  for (const field of schema.requiredFields || []) {
+    const val = rawItem[field];
+    if (val === undefined || val === null || (typeof val === 'string' && val.trim() === '')) {
+      return `El campo obligatorio "${field}" en ${collection} es requerido.`;
+    }
+  }
+
+  for (const field of schema.stringFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && typeof val !== 'string') {
+      return `Tipo incorrecto en ${collection}.${field}: se esperaba texto (string).`;
+    }
+  }
+
+  for (const field of schema.integerFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && (typeof val !== 'number' || !Number.isInteger(val))) {
+      return `Tipo incorrecto en ${collection}.${field}: se esperaba un número entero.`;
+    }
+  }
+
+  for (const field of schema.numberFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && (typeof val !== 'number' || !Number.isFinite(val))) {
+      return `Tipo incorrecto en ${collection}.${field}: se esperaba un número válido.`;
+    }
+  }
+
+  for (const field of schema.booleanFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && typeof val !== 'boolean') {
+      return `Tipo incorrecto en ${collection}.${field}: se esperaba booleano (true o false).`;
+    }
+  }
+
+  for (const field of schema.dateFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && typeof val === 'string' && val.trim() !== '' && !isValidIsoDate(val)) {
+      return `Formato de fecha inválido en ${collection}.${field}: usa AAAA-MM-DD.`;
+    }
+  }
+
+  for (const field of schema.idRefFields || []) {
+    const val = rawItem[field];
+    if (val !== undefined && val !== null) {
+      const validRef = typeof val === 'string' || (typeof val === 'number' && Number.isFinite(val));
+      if (!validRef) {
+        return `Tipo incorrecto en ${collection}.${field}: la referencia debe ser string o number.`;
+      }
+    }
+  }
+
+  for (const [field, allowed] of Object.entries(schema.enumFields || {})) {
+    const val = rawItem[field];
+    if (val !== undefined && !allowed.includes(String(val).trim())) {
+      return `Valor inválido en ${collection}.${field} ("${val}"): permitidos ${allowed.join(', ')}.`;
+    }
+  }
+
+  return null;
 }
 
 function cloneStateCollections(source = state) {
@@ -496,25 +648,24 @@ function isValidEmail(email) {
 }
 
 function parseReferenceId(rawId) {
-  const trimmed = String(rawId ?? '').trim();
+  if (rawId === null || rawId === undefined) return null;
+  const trimmed = String(rawId).trim();
   if (!trimmed) return null;
   return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
 }
 
 function validateAprendizData(data, currentId = '', targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de aprendiz debe ser un objeto JSON válido.';
-  }
-  if (!data.documento || !data.nombres || !data.apellidos || !data.correo) {
-    return 'Completa todos los campos obligatorios del aprendiz (documento, nombres, apellidos, correo).';
-  }
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(String(data.documento).trim())) {
+  const schemaError = validateSchemaAndTypes('aprendices', data);
+  if (schemaError) return schemaError;
+
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento.trim())) {
     return 'El documento debe tener entre 4 y 20 caracteres alfanuméricos.';
   }
   if (!isValidEmail(data.correo)) {
     return 'Ingresa un correo electrónico válido.';
   }
-  if (data.estado !== 'Activo' && data.estado !== 'Inactivo') {
+  const estado = data.estado ?? 'Activo';
+  if (estado !== 'Activo' && estado !== 'Inactivo') {
     return 'El estado del aprendiz debe ser "Activo" o "Inactivo".';
   }
   const duplicate = (targetState.aprendices || []).find(
@@ -527,17 +678,11 @@ function validateAprendizData(data, currentId = '', targetState = state) {
 }
 
 function validateProgramaData(data, currentId = '', targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de programa debe ser un objeto JSON válido.';
-  }
-  if (!data.nombre || !data.codigo || !data.nivel) {
-    return 'Nombre, código y nivel son obligatorios para el programa.';
-  }
-  if (Number.isNaN(data.duracion) || data.duracion < 1) {
+  const schemaError = validateSchemaAndTypes('programas', data);
+  if (schemaError) return schemaError;
+
+  if (data.duracion < 1) {
     return 'La duración del programa debe ser mayor o igual a 1 mes.';
-  }
-  if (typeof data.estado !== 'boolean') {
-    return 'El estado del programa debe ser booleano (true o false).';
   }
   const duplicate = (targetState.programas || []).find(
     p => normalizeKey(p.codigo) === normalizeKey(data.codigo) && String(p.id) !== String(currentId)
@@ -549,17 +694,11 @@ function validateProgramaData(data, currentId = '', targetState = state) {
 }
 
 function validateCursoData(data, currentId = '', targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de curso debe ser un objeto JSON válido.';
-  }
-  if (!data.nombre) {
-    return 'El nombre del curso es obligatorio.';
-  }
-  if (Number.isNaN(data.horas) || data.horas < 1) {
+  const schemaError = validateSchemaAndTypes('cursos', data);
+  if (schemaError) return schemaError;
+
+  if (data.horas < 1) {
     return 'La intensidad horaria del curso debe ser mayor a 0.';
-  }
-  if (!['Disponible', 'En Curso', 'Cerrado'].includes(data.estado)) {
-    return 'El estado del curso debe ser Disponible, En Curso o Cerrado.';
   }
   const duplicate = (targetState.cursos || []).find(
     c => normalizeKey(c.nombre) === normalizeKey(data.nombre) && String(c.id) !== String(currentId)
@@ -567,7 +706,7 @@ function validateCursoData(data, currentId = '', targetState = state) {
   if (duplicate) {
     return `Ya existe un curso registrado con el nombre "${data.nombre}".`;
   }
-  if (data.instructorId !== null && data.instructorId !== undefined && data.instructorId !== '') {
+  if (data.instructorId !== null && data.instructorId !== undefined && String(data.instructorId).trim() !== '') {
     const instructor = (targetState.instructores || []).find(i => String(i.id) === String(data.instructorId));
     if (!instructor) {
       return `Integridad referencial: el instructor #${data.instructorId} no existe en el sistema.`;
@@ -580,13 +719,10 @@ function validateCursoData(data, currentId = '', targetState = state) {
 }
 
 function validateInstructorData(data, currentId = '', targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de instructor debe ser un objeto JSON válido.';
-  }
-  if (!data.documento || !data.nombres || !data.apellidos || !data.correo || !data.especialidad) {
-    return 'Completa todos los campos obligatorios del instructor.';
-  }
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(String(data.documento).trim())) {
+  const schemaError = validateSchemaAndTypes('instructores', data);
+  if (schemaError) return schemaError;
+
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento.trim())) {
     return 'El documento del instructor debe tener entre 4 y 20 caracteres alfanuméricos.';
   }
   if (!isValidEmail(data.correo)) {
@@ -602,14 +738,11 @@ function validateInstructorData(data, currentId = '', targetState = state) {
 }
 
 function validateMatriculaData(data, targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de matrícula debe ser un objeto JSON válido.';
-  }
-  if (!data.aprendizId || !data.cursoId) {
+  const schemaError = validateSchemaAndTypes('matriculas', data);
+  if (schemaError) return schemaError;
+
+  if (String(data.aprendizId).trim() === '' || String(data.cursoId).trim() === '') {
     return 'Debes seleccionar un aprendiz y un curso válidos.';
-  }
-  if (!['Matriculado', 'Finalizado', 'Retirado'].includes(data.estado)) {
-    return 'El estado de la matrícula debe ser Matriculado, Finalizado o Retirado.';
   }
   const aprendiz = (targetState.aprendices || []).find(a => String(a.id) === String(data.aprendizId));
   if (!aprendiz) {
@@ -636,18 +769,14 @@ function validateMatriculaData(data, targetState = state) {
   if (duplicate) {
     return `El aprendiz ya tiene una matrícula vigente (${duplicate.estado}) en "${curso.nombre}".`;
   }
-
-  if (!data.fechaMatricula) {
-    return 'La fecha de matrícula es obligatoria.';
-  }
   return null;
 }
 
 function validateCalificacionData(data, targetState = state) {
-  if (!isPlainObject(data)) {
-    return 'El registro de calificación debe ser un objeto JSON válido.';
-  }
-  if (data.matriculaId === null || data.matriculaId === undefined || data.matriculaId === '') {
+  const schemaError = validateSchemaAndTypes('calificaciones', data);
+  if (schemaError) return schemaError;
+
+  if (String(data.matriculaId).trim() === '') {
     return 'La calificación debe estar asociada a una matrícula válida.';
   }
   const matricula = (targetState.matriculas || []).find(m => String(m.id) === String(data.matriculaId));
@@ -657,11 +786,8 @@ function validateCalificacionData(data, targetState = state) {
   if (matricula.estado === 'Retirado') {
     return 'No se pueden registrar calificaciones sobre una matrícula en estado Retirado.';
   }
-  if (typeof data.nota !== 'number' || Number.isNaN(data.nota) || data.nota < 0 || data.nota > 5) {
+  if (data.nota < 0 || data.nota > 5) {
     return 'La nota debe estar entre 0.0 y 5.0.';
-  }
-  if (!data.fecha) {
-    return 'La fecha de la calificación es obligatoria.';
   }
   return null;
 }
@@ -779,7 +905,7 @@ async function savePrograma(e) {
     nombre: document.getElementById('programaNombre').value.trim(),
     codigo: document.getElementById('programaCodigo').value.trim().toUpperCase(),
     nivel: document.getElementById('programaNivel').value,
-    duracion: parseInt(document.getElementById('programaDuracion').value, 10),
+    duracion: parseStrictInteger(document.getElementById('programaDuracion').value),
     estado: document.getElementById('programaEstado').value === 'true'
   };
 
@@ -828,7 +954,7 @@ async function saveCurso(e) {
   const data = {
     nombre: document.getElementById('cursoNombre').value.trim(),
     descripcion: document.getElementById('cursoDesc').value.trim(),
-    horas: parseInt(document.getElementById('cursoHoras').value, 10) || 0,
+    horas: parseStrictInteger(document.getElementById('cursoHoras').value),
     instructorId: parseReferenceId(rawInstructorId),
     estado: document.getElementById('cursoEstado').value
   };
@@ -980,7 +1106,7 @@ async function saveCalificacion(e) {
   const id = document.getElementById('califId').value;
   const data = {
     matriculaId: parseReferenceId(rawMatId),
-    nota: parseFloat(document.getElementById('califNota').value),
+    nota: parseStrictFloat(document.getElementById('califNota').value),
     observacion: document.getElementById('califObservacion').value.trim(),
     fecha: document.getElementById('califFecha').value
   };
@@ -1442,84 +1568,45 @@ function normalizeFeedItem(collection, rawItem) {
     return rawItem;
   }
 
+  // Solo normaliza valores cuando ya cumplen el tipo esperado (no oculta tipos incorrectos)
+  const normalized = {};
+  for (const [key, val] of Object.entries(rawItem)) {
+    if (key === 'id') continue;
+    normalized[key] = typeof val === 'string' ? val.trim() : val;
+  }
+
   if (collection === 'aprendices') {
-    return {
-      ...rawItem,
-      documento: String(rawItem.documento ?? '').trim(),
-      nombres: String(rawItem.nombres ?? '').trim(),
-      apellidos: String(rawItem.apellidos ?? '').trim(),
-      correo: String(rawItem.correo ?? '').trim(),
-      telefono: String(rawItem.telefono ?? '').trim(),
-      ciudad: String(rawItem.ciudad ?? '').trim(),
-      fechaNacimiento: String(rawItem.fechaNacimiento ?? '').trim(),
-      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Activo'
-    };
+    if (normalized.estado === undefined) normalized.estado = 'Activo';
+  } else if (collection === 'programas') {
+    if (typeof normalized.codigo === 'string') normalized.codigo = normalized.codigo.toUpperCase();
+    if (normalized.estado === undefined) normalized.estado = true;
+  } else if (collection === 'cursos') {
+    if (normalized.estado === undefined) normalized.estado = 'Disponible';
+    if (normalized.instructorId !== undefined) {
+      normalized.instructorId = parseReferenceId(normalized.instructorId);
+    }
+  } else if (collection === 'instructores') {
+    if (normalized.estado === undefined) normalized.estado = true;
+  } else if (collection === 'matriculas') {
+    if (normalized.estado === undefined) normalized.estado = 'Matriculado';
+    if (normalized.aprendizId !== undefined) normalized.aprendizId = parseReferenceId(normalized.aprendizId);
+    if (normalized.cursoId !== undefined) normalized.cursoId = parseReferenceId(normalized.cursoId);
+  } else if (collection === 'calificaciones') {
+    if (normalized.matriculaId !== undefined) normalized.matriculaId = parseReferenceId(normalized.matriculaId);
   }
 
-  if (collection === 'programas') {
-    return {
-      ...rawItem,
-      nombre: String(rawItem.nombre ?? '').trim(),
-      codigo: String(rawItem.codigo ?? '').trim().toUpperCase(),
-      nivel: String(rawItem.nivel ?? '').trim(),
-      duracion: typeof rawItem.duracion === 'number' ? rawItem.duracion : parseInt(rawItem.duracion, 10),
-      estado: rawItem.estado !== undefined ? rawItem.estado : true
-    };
-  }
-
-  if (collection === 'cursos') {
-    return {
-      ...rawItem,
-      nombre: String(rawItem.nombre ?? '').trim(),
-      descripcion: String(rawItem.descripcion ?? '').trim(),
-      horas: typeof rawItem.horas === 'number' ? rawItem.horas : parseInt(rawItem.horas, 10),
-      instructorId: rawItem.instructorId !== undefined && rawItem.instructorId !== null && rawItem.instructorId !== ''
-        ? parseReferenceId(rawItem.instructorId)
-        : null,
-      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Disponible'
-    };
-  }
-
-  if (collection === 'instructores') {
-    return {
-      ...rawItem,
-      documento: String(rawItem.documento ?? '').trim(),
-      nombres: String(rawItem.nombres ?? '').trim(),
-      apellidos: String(rawItem.apellidos ?? '').trim(),
-      correo: String(rawItem.correo ?? '').trim(),
-      especialidad: String(rawItem.especialidad ?? '').trim(),
-      estado: rawItem.estado !== undefined ? rawItem.estado : true
-    };
-  }
-
-  if (collection === 'matriculas') {
-    return {
-      ...rawItem,
-      aprendizId: parseReferenceId(rawItem.aprendizId),
-      cursoId: parseReferenceId(rawItem.cursoId),
-      fechaMatricula: String(rawItem.fechaMatricula ?? '').trim(),
-      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Matriculado'
-    };
-  }
-
-  if (collection === 'calificaciones') {
-    return {
-      ...rawItem,
-      matriculaId: parseReferenceId(rawItem.matriculaId),
-      nota: typeof rawItem.nota === 'number' ? rawItem.nota : parseFloat(rawItem.nota),
-      observacion: String(rawItem.observacion ?? '').trim(),
-      fecha: String(rawItem.fecha ?? '').trim()
-    };
-  }
-
-  return rawItem;
+  return normalized;
 }
 
-function validateFeedItem(collection, item, targetState = state) {
+function validateFeedItem(collection, rawItem, targetState = state) {
   if (!VALID_COLLECTIONS.includes(collection)) {
     return `Colección no permitida "${collection}". Colecciones válidas: ${VALID_COLLECTIONS.join(', ')}.`;
   }
-  const normalized = normalizeFeedItem(collection, item);
+  // Valida esquema y tipos sobre el objeto crudo antes de normalizar
+  const rawSchemaError = validateSchemaAndTypes(collection, rawItem);
+  if (rawSchemaError) return rawSchemaError;
+
+  const normalized = normalizeFeedItem(collection, rawItem);
   if (collection === 'aprendices') return validateAprendizData(normalized, '', targetState);
   if (collection === 'programas') return validateProgramaData(normalized, '', targetState);
   if (collection === 'cursos') return validateCursoData(normalized, '', targetState);
@@ -1529,6 +1616,14 @@ function validateFeedItem(collection, item, targetState = state) {
   return null;
 }
 
+function extractSourceId(rawItem) {
+  if (!isPlainObject(rawItem) || rawItem.id === undefined || rawItem.id === null) {
+    return null;
+  }
+  const trimmed = String(rawItem.id).trim();
+  return trimmed ? rawItem.id : null;
+}
+
 function buildImportOperations(parsed, target) {
   const operations = [];
 
@@ -1536,35 +1631,53 @@ function buildImportOperations(parsed, target) {
     if (!isPlainObject(parsed)) {
       return { error: 'Para importación en modo raíz, el JSON debe ser un objeto con colecciones válidas.' };
     }
-    for (const [key, items] of Object.entries(parsed)) {
+    for (const key of Object.keys(parsed)) {
       if (key === '$schema') continue;
       if (!VALID_COLLECTIONS.includes(key)) {
         return { error: `Colección no válida "${key}". Permitidas: ${VALID_COLLECTIONS.join(', ')}.` };
       }
+      const items = parsed[key];
       if (!Array.isArray(items) && !isPlainObject(items)) {
         return { error: `La colección "${key}" debe contener un arreglo de registros o un objeto.` };
       }
+    }
+
+    // Procesa en orden topológico de dependencias para resolver referencias entre registros nuevos
+    for (const key of IMPORT_ORDER) {
+      if (parsed[key] === undefined) continue;
+      const items = parsed[key];
       const list = Array.isArray(items) ? items : [items];
       for (const rawItem of list) {
-        operations.push({ collection: key, item: normalizeFeedItem(key, rawItem) });
+        operations.push({
+          collection: key,
+          rawItem,
+          sourceId: extractSourceId(rawItem),
+          item: normalizeFeedItem(key, rawItem)
+        });
       }
     }
   } else {
     if (!VALID_COLLECTIONS.includes(target)) {
       return { error: `Colección destino no válida: "${target}".` };
     }
+    let list;
     if (Array.isArray(parsed)) {
-      for (const rawItem of parsed) {
-        operations.push({ collection: target, item: normalizeFeedItem(target, rawItem) });
-      }
+      list = parsed;
     } else if (isPlainObject(parsed) && Array.isArray(parsed[target])) {
-      for (const rawItem of parsed[target]) {
-        operations.push({ collection: target, item: normalizeFeedItem(target, rawItem) });
-      }
+      list = parsed[target];
     } else if (isPlainObject(parsed)) {
-      operations.push({ collection: target, item: normalizeFeedItem(target, parsed) });
+      list = [parsed];
     } else {
       return { error: 'El JSON a importar debe ser un objeto o un arreglo de objetos.' };
+    }
+
+    for (const rawItem of list) {
+      operations.push({
+        collection: target,
+        rawItem,
+        sourceId: extractSourceId(rawItem),
+        item: normalizeFeedItem(target, rawItem)
+      });
     }
   }
 
@@ -1577,18 +1690,31 @@ function buildImportOperations(parsed, target) {
 
 function validateImportBatch(operations, baseState = state) {
   const workingState = cloneStateCollections(baseState);
+  const batchSourceIds = Object.fromEntries(VALID_COLLECTIONS.map(col => [col, new Set()]));
 
   for (let idx = 0; idx < operations.length; idx++) {
-    const { collection, item } = operations[idx];
-    const validationError = validateFeedItem(collection, item, workingState);
+    const { collection, rawItem, sourceId, item } = operations[idx];
+    const targetToValidate = rawItem !== undefined ? rawItem : item;
+    const validationError = validateFeedItem(collection, targetToValidate, workingState);
     if (validationError) {
       return `Registro #${idx + 1} (${collection}): ${validationError}`;
     }
 
-    // Registra el registro validado en workingState para detectar duplicados o relaciones dentro del mismo lote
+    if (sourceId !== null) {
+      const sourceKey = String(sourceId);
+      if (batchSourceIds[collection].has(sourceKey)) {
+        return `Registro #${idx + 1} (${collection}): identificador temporal duplicado "${sourceKey}" dentro del lote.`;
+      }
+      const collidesServer = (baseState[collection] || []).some(r => String(r.id) === sourceKey);
+      if (collidesServer) {
+        return `Registro #${idx + 1} (${collection}): el id "${sourceKey}" colisiona con un registro existente en el servidor.`;
+      }
+      batchSourceIds[collection].add(sourceKey);
+    }
+
     const virtualRecord = {
-      ...item,
-      id: item.id !== undefined && item.id !== null && item.id !== '' ? item.id : `__lote_${idx + 1}`
+      ...(isPlainObject(item) ? item : {}),
+      id: sourceId !== null ? sourceId : `__lote_${idx + 1}`
     };
     workingState[collection].push(virtualRecord);
   }
@@ -1596,7 +1722,51 @@ function validateImportBatch(operations, baseState = state) {
   return null;
 }
 
-// Enviar / Alimentar el servidor con el JSON del editor
+function remapOperationForeignKeys(collection, item, idMap) {
+  const payload = { ...item };
+  if (collection === 'cursos' && payload.instructorId !== null && payload.instructorId !== undefined) {
+    const key = String(payload.instructorId);
+    if (idMap.instructores.has(key)) {
+      payload.instructorId = idMap.instructores.get(key);
+    }
+  } else if (collection === 'matriculas') {
+    const apKey = String(payload.aprendizId);
+    const curKey = String(payload.cursoId);
+    if (idMap.aprendices.has(apKey)) {
+      payload.aprendizId = idMap.aprendices.get(apKey);
+    }
+    if (idMap.cursos.has(curKey)) {
+      payload.cursoId = idMap.cursos.get(curKey);
+    }
+  } else if (collection === 'calificaciones') {
+    const matKey = String(payload.matriculaId);
+    if (idMap.matriculas.has(matKey)) {
+      payload.matriculaId = idMap.matriculas.get(matKey);
+    }
+  }
+  return payload;
+}
+
+async function rollbackCreatedRecords(createdRecords) {
+  const reverted = [];
+  const failedRollback = [];
+
+  for (const record of [...createdRecords].reverse()) {
+    try {
+      await ApiService.deleteRecord(record.collection, record.id);
+      reverted.push(record);
+    } catch (rollbackErr) {
+      failedRollback.push({
+        ...record,
+        rollbackError: rollbackErr.message
+      });
+    }
+  }
+
+  return { reverted, failedRollback };
+}
+
+// Enviar / Alimentar el servidor con el JSON del editor con remapeo de IDs y rollback ante fallos parciales
 async function submitFeedJson() {
   const editor = document.getElementById('jsonEditor');
   if (!editor || !editor.value.trim()) {
@@ -1619,6 +1789,10 @@ async function submitFeedJson() {
     return;
   }
 
+  const createdRecords = [];
+  const idMap = Object.fromEntries(VALID_COLLECTIONS.map(col => [col, new Map()]));
+  let currentIndex = 0;
+
   try {
     const freshState = await syncStateFromServer();
     const batchError = validateImportBatch(built.operations, freshState);
@@ -1628,15 +1802,61 @@ async function submitFeedJson() {
     }
 
     let lastResult = null;
-    for (const op of built.operations) {
-      const payload = { ...op.item };
+    for (currentIndex = 0; currentIndex < built.operations.length; currentIndex++) {
+      const op = built.operations[currentIndex];
+      const payload = remapOperationForeignKeys(op.collection, op.item, idMap);
       delete payload.id;
+
       lastResult = await ApiService.createRecord(op.collection, payload);
+      const assignedId = lastResult?.data?.id;
+      createdRecords.push({
+        collection: op.collection,
+        id: assignedId,
+        sourceId: op.sourceId
+      });
+
+      if (op.sourceId !== null && assignedId !== undefined) {
+        idMap[op.collection].set(String(op.sourceId), assignedId);
+      }
     }
 
     notifyHttpSuccess(lastResult, `Se alimentaron ${built.operations.length} registro(s) a db.json`);
     await fetchAllData();
   } catch (err) {
+    const failedOp = built.operations[currentIndex];
+    if (createdRecords.length > 0) {
+      const { reverted, failedRollback } = await rollbackCreatedRecords(createdRecords);
+      const displayEl = document.getElementById('jsonViewerDisplay');
+      const report = {
+        estado: failedRollback.length === 0 ? 'ROLLED_BACK' : 'PARTIAL_FAILURE',
+        totalLote: built.operations.length,
+        falloEnRegistro: currentIndex + 1,
+        coleccionFallida: failedOp?.collection || 'desconocida',
+        error: err.message,
+        revertidos: reverted.length,
+        pendientesDeLimpiar: failedRollback
+      };
+      state.lastImportReport = report;
+      if (displayEl) {
+        lastViewedData = report;
+        displayEl.innerHTML = syntaxHighlightJson(report);
+      }
+
+      if (failedRollback.length === 0) {
+        showToast(
+          `Fallo en registro #${currentIndex + 1} (${failedOp?.collection}): ${err.message}. Rollback completado (${reverted.length} revertido(s)).`,
+          'error'
+        );
+      } else {
+        showToast(
+          `Importación parcial fallida: ${reverted.length} revertido(s), ${failedRollback.length} pendiente(s) por error de rollback.`,
+          'error'
+        );
+      }
+      await fetchAllData().catch(() => {});
+      return;
+    }
+
     notifyHttpError(err, 'Error al alimentar servidor');
   }
 }

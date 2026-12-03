@@ -10,19 +10,28 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
-### Agregado (`feat`)
-- `feat(api):` separación de todas las peticiones `fetch` en el nuevo módulo dedicado [`public/api.js`](public/api.js) (`ApiService` y `ApiError`), dejando [`public/app.js`](public/app.js) exclusivamente para la lógica de interfaz.
-- `feat(aprendices):` botón por fila para activar o desactivar aprendices mediante `PATCH /aprendices/:id`.
-- `feat(ui):` notificaciones toast con códigos HTTP reales (`200 OK`, `201 Created`, `404 Not Found`) y prueba controlada **Probar 404** en la barra superior sin bloquear la aplicación.
-- `feat(calificaciones):` resaltado visual con indicador explícito para calificaciones inferiores a `3.0`.
+### Mantenimiento y Documentación (`chore` / `docs`)
+- `chore(release):` sincronización de `"version": "1.1.0"` en [`package.json`](package.json) y registro oficial en `CHANGELOG.md` de los intercambios `PR #3`, `PR #4`, `PR #5`, `PR #6` y el release [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0).
 
-### Cambiado (`refactor` / `chore` / `fix`)
-- `chore(db):` renombrado de `message.json` a [`db.json`](db.json) y actualización de referencias en [`package.json`](package.json), [`public/index.html`](public/index.html), [`public/app.js`](public/app.js) y documentación.
-- `fix(validacion):` validación de documentos duplicados en aprendices e instructores, códigos duplicados en programas, validación de matrícula activa y protección de integridad referencial antes de crear o eliminar registros relacionados.
+---
+
+## [1.1.0] - 2026-12-02
+
+Versión publicada en `main` (`d9c3fd9`, release [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0)).
+
+### Agregado (`feat`)
+- **`0616f24`** — `feat(api):` separación de todas las peticiones `fetch` en el módulo dedicado [`public/api.js`](public/api.js) (`ApiService` y `ApiError`), dejando [`public/app.js`](public/app.js) exclusivamente para la lógica de interfaz.
+- **`bebd424`** — `feat(ui):`
+  - Acción por fila para activar o desactivar aprendices mediante `PATCH /aprendices/:id`.
+  - Notificaciones toast basadas en códigos HTTP reales (`200 OK`, `201 Created`, `404 Not Found`) y prueba controlada **Probar 404** en la barra superior sin bloquear la aplicación.
+  - Resaltado visual con badge `Bajo 3.0` / `Aprobada` para calificaciones inferiores a `3.0`.
+
+### Cambiado (`chore` / `fix`)
+- **`77c528b` / `8d22734`** — `chore(db)` / `chore(config):` renombrado de `message.json` a [`db.json`](db.json) y actualización de scripts y referencias en [`package.json`](package.json), [`public/index.html`](public/index.html), [`public/app.js`](public/app.js) y documentación.
+- **`bebd424`** — `fix(validacion):` validación de documentos duplicados en aprendices e instructores, códigos duplicados en programas, validación de matrícula activa y protección de integridad referencial antes de crear o eliminar registros relacionados.
 
 ### Documentación (`docs`)
-- `docs(readme):` actualización de [`README.md`](README.md) con `db.json`, `public/api.js`, características de HTTP/404/`PATCH` y referencia al flujo de contribución.
-- `docs(changelog):` actualización de `CHANGELOG.md` para registrar la línea base real del repositorio `copito111/servidor-web-json`, los intercambios `PR #1` (`develop` → `qa`) y `PR #2` (`qa` → `main`), y la publicación oficial del release `v1.0.0`.
+- **`d5003e4`** — `docs(repo):` actualización de [`README.md`](README.md), `CHANGELOG.md`, [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`docs/COMMITS.md`](docs/COMMITS.md) con `db.json`, `public/api.js`, características HTTP/404/`PATCH` y flujo de trabajo.
 
 ---
 
@@ -53,8 +62,12 @@ Esta tabla registra cada promoción o intercambio de cambios entre las ramas ofi
 
 | Fecha | Rama Origen | Rama Destino | PR / Tag | Tipo(alcance) / Resumen de cambios intercambiados | Cuenta GitHub (`Author` / `Merger`) | Coautores | Verificado Local / Remoto |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-02 | `develop` | `qa` | [`PR #1`](https://github.com/copito111/servidor-web-json/pull/1) (`d18dd19`) | Promoción inicial de configuración base (`da85f2a`), `message.json` (`a14a0db`), interfaz web + Centro JSON + responsive (`9b1633a`) y documentación (`302b22f`, `88b56f9`, `2662384`). | `copito111` | Ninguno | PR y merge `d18dd19` verificados en GitHub (`verified: true`); validación en entorno aislado en `qa` ejecutada y aprobada (puerto `3100`). |
+| 2026-12-02 | `develop` | `qa` | [`PR #1`](https://github.com/copito111/servidor-web-json/pull/1) (`d18dd19`) | Promoción inicial de configuración base (`da85f2a`), `message.json` (`a14a0db`), interfaz web + Centro JSON + responsive (`9b1633a`) y documentación (`302b22f`, `88b56f9`, `2662384`). | `copito111` | Ninguno | PR y merge `d18dd19` verificados en GitHub (`verified: true`); validación aislada aprobada (puerto `3100`). |
 | 2026-12-02 | `qa` | `main` | [`PR #2`](https://github.com/copito111/servidor-web-json/pull/2) (`b5eb2e3`) / [`v1.0.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.0.0) | Promoción a producción tras validación aprobada en entorno aislado sobre `qa` y publicación del release oficial `v1.0.0`. | `copito111` | Ninguno | PR, merge `b5eb2e3` (`verified: true`) y release `v1.0.0` verificados bajo `copito111`. |
+| 2026-12-02 | `develop` | `qa` | [`PR #3`](https://github.com/copito111/servidor-web-json/pull/3) (`6401a78`) | Actualización de `CHANGELOG.md` (`754be50`) registrando la línea base real, `PR #1`, `PR #2` y `v1.0.0`. | `copito111` | Ninguno | PR y merge `6401a78` (`verified: true`); validación aislada aprobada (puerto `3100`). |
+| 2026-12-02 | `qa` | `main` | [`PR #4`](https://github.com/copito111/servidor-web-json/pull/4) (`e88e06b`) | Sincronización de `CHANGELOG.md` en `main` tras validación en entorno aislado sobre `qa`. | `copito111` | Ninguno | PR y merge `e88e06b` (`verified: true`) bajo `copito111`. |
+| 2026-12-02 | `develop` | `qa` | [`PR #5`](https://github.com/copito111/servidor-web-json/pull/5) (`a46dea0`) | Desacoplamiento en `public/api.js` (`0616f24`), renombrado a `db.json` (`77c528b`, `8d22734`), `PATCH` de estado, códigos HTTP, prueba `404` e integridad referencial (`bebd424`) y docs (`d5003e4`). | `copito111` | Ninguno | PR y merge `a46dea0` (`verified: true`); 9 pruebas aisladas aprobadas (puerto `3100`). |
+| 2026-12-02 | `qa` | `main` | [`PR #6`](https://github.com/copito111/servidor-web-json/pull/6) (`d9c3fd9`) / [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0) | Promoción a producción tras validación aprobada en entorno aislado sobre `qa` y publicación del release oficial `v1.1.0`. | `copito111` | Ninguno | PR, merge `d9c3fd9` (`verified: true`) y release `v1.1.0` verificados bajo `copito111`. |
 
 ---
 
@@ -64,6 +77,16 @@ Estado verificado sobre el repositorio local (`C:\Users\ctama\Desktop\servidor-w
 
 | Commit | Fecha | Mensaje | Autor Local (`git log`) | Cuenta Remota GitHub | Coautores | Firma (`Verified`) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `d9c3fd9` | 2026-12-02 | `Merge pull request #6 from copito111/qa` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
+| `a46dea0` | 2026-12-02 | `Merge pull request #5 from copito111/develop` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
+| `8d22734` | 2026-12-02 | `chore(config): actualizar scripts de package.json para usar db.json` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
+| `d5003e4` | 2026-12-02 | `docs(repo): actualizar README, CHANGELOG, CONTRIBUTING y guia de commits` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
+| `bebd424` | 2026-12-02 | `feat(ui): agregar patch de estado, validaciones, codigos http y prueba 404` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
+| `0616f24` | 2026-12-02 | `feat(api): separar peticiones fetch en modulo public/api.js` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
+| `77c528b` | 2026-12-02 | `chore(db): renombrar message.json a db.json y actualizar scripts` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
+| `e88e06b` | 2026-12-02 | `Merge pull request #4 from copito111/qa` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
+| `6401a78` | 2026-12-02 | `Merge pull request #3 from copito111/develop` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
+| `754be50` | 2026-12-02 | `docs(changelog): registrar intercambio pr 1, pr 2 y release v1.0.0` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
 | `b5eb2e3` | 2026-12-02 | `Merge pull request #2 from copito111/qa` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
 | `d18dd19` | 2026-12-02 | `Merge pull request #1 from copito111/develop` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
 | `2662384` | 2026-12-02 | `docs(contributing): simplificar plantilla de pr a descripcion y commits` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
@@ -74,4 +97,4 @@ Estado verificado sobre el repositorio local (`C:\Users\ctama\Desktop\servidor-w
 | `da85f2a` | 2026-12-02 | `chore(config): agregar .gitignore y configuracion base en package.json` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
 | `36a3374` | 2026-12-02 | `Initial commit` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
 
-> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`, `#2`) y el release `v1.0.0` pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).
+> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`–`#6`) y releases (`v1.0.0`, `v1.1.0`) pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).

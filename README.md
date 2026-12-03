@@ -1,6 +1,6 @@
 # 🚀 Sistema de Gestión Académica - Servidor JSON & Web App
 
-Aplicación web interactiva que alimenta y consume en tiempo real la base de datos `message.json` mediante una API REST local impulsada por `json-server`.
+Aplicación web interactiva que alimenta y consume en tiempo real la base de datos `db.json` mediante una API REST local impulsada por `json-server`, con separación de capas entre presentación, lógica de interfaz (`public/app.js`) y servicio HTTP (`public/api.js`).
 
 Repositorio oficial: [https://github.com/copito111/servidor-web-json](https://github.com/copito111/servidor-web-json)
 
@@ -66,11 +66,15 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 ## ✨ Características del Aplicativo Web
 
 - **📊 Dashboard en Tiempo Real:** Métricas automáticas de aprendices, instructores, cursos y programas.
-- **📥 Recepción de Datos (GET):** Consulta dinámica de colecciones, filtros por estado y buscador en tiempo real.
-- **📝 Alimentación del Servidor (POST / PUT):** Formularios con validación para agregar nuevos registros o actualizar existentes directamente en `message.json`.
-- **🗑️ Eliminación Segura (DELETE):** Confirmación previa antes de remover datos de la base de datos.
-- **🔔 Notificaciones Toast:** Alertas visuales de confirmación de operaciones exitosas o errores de red.
-- **🟢 Monitor de Estado:** Indicador en la barra superior que verifica si el servidor en el puerto 3000 está en línea.
+- **🧩 Arquitectura Desacoplada (`api.js` + `app.js`):** Todas las peticiones `fetch` se concentran en `public/api.js` (`ApiService`), manteniendo `public/app.js` enfocado exclusivamente en la interfaz, validaciones e integridad referencial.
+- **📥 Recepción de Datos (`GET`):** Consulta dinámica de colecciones, filtros por estado y buscador en tiempo real.
+- **📝 Alimentación del Servidor (`POST` / `PUT`):** Formularios con validación de campos, prevención de documentos o códigos duplicados e integridad entre colecciones directamente sobre `db.json`.
+- **🔄 Cambio Rápido de Estado (`PATCH`):** Botón por fila en Aprendices para alternar entre `Activo` e `Inactivo` mediante `PATCH /aprendices/:id`.
+- **🗑️ Eliminación Segura (`DELETE`):** Confirmación previa y protección de integridad referencial antes de eliminar registros en `db.json`.
+- **🔔 Notificaciones con Códigos HTTP Reales:** Alertas visuales según el código devuelto por el servidor (`200 OK`, `201 Created`, `404 Not Found`, etc.).
+- **🧪 Prueba Controlada `404 Not Found`:** Botón **Probar 404** en la barra superior para consultar un recurso inexistente y capturar el `404 Not Found` sin bloquear la aplicación.
+- **⭐ Resaltado de Notas `< 3.0`:** Indicador visual en rojo para calificaciones inferiores a `3.0`.
+- **🟢 Monitor de Estado:** Indicador en la barra superior que verifica si el servidor en el puerto `3000` está en línea.
 
 ---
 
@@ -78,24 +82,28 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 
 ```text
 servidor-web-json/
-├── .gitignore          # Archivos excluidos del control de versiones (node_modules, etc.)
-├── message.json        # Base de datos JSON persistente
-├── package.json        # Configuración de scripts y dependencias
+├── .gitignore          # Archivos excluidos del control de versiones (node_modules, package-lock.json, etc.)
+├── CHANGELOG.md        # Registro histórico de cambios e intercambio entre ramas
+├── CONTRIBUTING.md     # Flujo de ramas (develop, qa, main), Pull Requests y validación aislada
+├── db.json             # Base de datos JSON persistente
+├── docs/
+│   └── COMMITS.md      # Estándar de commits Conventional Commits y verificación
+├── package.json        # Configuración de scripts (json-server db.json) y dependencias
 ├── public/             # Frontend servido en http://localhost:3000/
 │   ├── index.html      # Interfaz de usuario, modales y formularios
 │   ├── styles.css      # Estilos modernos, diseño responsivo y temas
-│   └── app.js          # Consumo de API REST (fetch), eventos y reactividad
+│   ├── api.js          # Módulo dedicado exclusivamente a peticiones HTTP (fetch)
+│   └── app.js          # Lógica de interfaz, validaciones e integridad referencial
 └── README.md           # Guía de instalación y documentación
 ```
 
 ---
 
-## 🛠️ Subir Nuevos Cambios a GitHub
+## 🛠️ Flujo de Cambios en Local
 
-Si realizas modificaciones en el código y deseas enviarlas a tu repositorio remoto:
+Revisa [CONTRIBUTING.md](CONTRIBUTING.md) y [docs/COMMITS.md](docs/COMMITS.md) antes de preparar cambios sobre `develop`:
 
 ```bash
 git add .
-git commit -m "Descripción de los cambios realizados"
-git push origin main
+git commit -m "tipo(alcance): descripción corta"
 ```

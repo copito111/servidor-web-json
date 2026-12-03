@@ -10,7 +10,18 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
+### Agregado (`feat`)
+- `feat(api):` separación de todas las peticiones `fetch` en el nuevo módulo dedicado [`public/api.js`](public/api.js) (`ApiService` y `ApiError`), dejando [`public/app.js`](public/app.js) exclusivamente para la lógica de interfaz.
+- `feat(aprendices):` botón por fila para activar o desactivar aprendices mediante `PATCH /aprendices/:id`.
+- `feat(ui):` notificaciones toast con códigos HTTP reales (`200 OK`, `201 Created`, `404 Not Found`) y prueba controlada **Probar 404** en la barra superior sin bloquear la aplicación.
+- `feat(calificaciones):` resaltado visual con indicador explícito para calificaciones inferiores a `3.0`.
+
+### Cambiado (`refactor` / `chore` / `fix`)
+- `chore(db):` renombrado de `message.json` a [`db.json`](db.json) y actualización de referencias en [`package.json`](package.json), [`public/index.html`](public/index.html), [`public/app.js`](public/app.js) y documentación.
+- `fix(validacion):` validación de documentos duplicados en aprendices e instructores, códigos duplicados en programas, validación de matrícula activa y protección de integridad referencial antes de crear o eliminar registros relacionados.
+
 ### Documentación (`docs`)
+- `docs(readme):` actualización de [`README.md`](README.md) con `db.json`, `public/api.js`, características de HTTP/404/`PATCH` y referencia al flujo de contribución.
 - `docs(changelog):` actualización de `CHANGELOG.md` para registrar la línea base real del repositorio `copito111/servidor-web-json`, los intercambios `PR #1` (`develop` → `qa`) y `PR #2` (`qa` → `main`), y la publicación oficial del release `v1.0.0`.
 
 ---

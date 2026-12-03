@@ -12,6 +12,7 @@ const state = {
 // ==================== INICIALIZACIÓN ====================
 document.addEventListener('DOMContentLoaded', () => {
   setupNavigation();
+  setupInstantFieldValidation();
   startClock();
   fetchAllData({ showHttpToast: true });
   initDefaultEditorTemplate();
@@ -24,8 +25,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Pre-llenar fecha actual en modales
-  const today = new Date().toISOString().split('T')[0];
+  // Pre-llenar fecha local actual en modales
+  const today = getTodayIsoLocal();
   const matFecha = document.getElementById('matFecha');
   const califFecha = document.getElementById('califFecha');
   if (matFecha) matFecha.value = today;
@@ -508,6 +509,14 @@ function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function getTodayIsoLocal() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 function isValidIsoDate(value) {
   if (typeof value !== 'string') return false;
   const trimmed = value.trim();
@@ -515,6 +524,367 @@ function isValidIsoDate(value) {
   const [y, m, d] = trimmed.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function calculateAgeFromIso(birthIso, referenceIso = getTodayIsoLocal()) {
+  const [by, bm, bd] = birthIso.split('-').map(Number);
+  const [ry, rm, rd] = referenceIso.split('-').map(Number);
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) {
+    age--;
+  }
+  return age;
+}
+
+function hasAlphanumeric(value) {
+  return /[\p{L}\p{N}]/u.test(String(value || ''));
+}
+
+function countLetters(value) {
+  const matches = String(value || '').match(/\p{L}/gu);
+  return matches ? matches.length : 0;
+}
+
+function hasExcessiveRepeats(value, limit = 4) {
+  return new RegExp(`(.)\\1{${limit - 1},}`, 'u').test(String(value || ''));
+}
+
+const VALIDATION_RULES = {
+  documento: { min: 6, max: 15, pattern: /^(?=.*\d)[A-Za-z0-9]{6,15}$/ },
+  nombrePersona: { min: 2, max: 60, pattern: /^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u },
+  correo: { max: 100, pattern: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/ },
+  telefono: { minDigits: 7, maxDigits: 15, pattern: /^\+?[0-9][0-9\s-]{6,17}$/ },
+  ciudad: { min: 2, max: 60, pattern: /^[\p{L}]+(?:[ '\-.][\p{L}]+)*$/u },
+  especialidad: { min: 3, max: 80, minLetters: 2, pattern: /^[\p{L}0-9 .,#+&/\-()]+$/u },
+  tituloAcademico: { min: 3, max: 100, minLetters: 2, pattern: /^[\p{L}0-9 .,#+&/\-():]+$/u },
+  codigoPrograma: { min: 2, max: 20, pattern: /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/ },
+  descripcionMax: 300,
+  duracionMeses: { min: 1, max: 60 },
+  horasCurso: { min: 1, max: 1000 },
+  nota: { min: 0, max: 5 },
+  minBirthDate: '1920-01-01',
+  minAgeYears: 12,
+  minAcademicDate: '2000-01-01'
+};
+
+function validatePersonName(rawValue, label) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return `El campo ${label} es obligatorio.`;
+  if (value.length < VALIDATION_RULES.nombrePersona.min || value.length > VALIDATION_RULES.nombrePersona.max) {
+    return `${label} debe tener entre ${VALIDATION_RULES.nombrePersona.min} y ${VALIDATION_RULES.nombrePersona.max} caracteres.`;
+  }
+  if (/\d/.test(value)) {
+    return `${label} no puede contener números.`;
+  }
+  if (!hasAlphanumeric(value) || !VALIDATION_RULES.nombrePersona.pattern.test(value)) {
+    return `${label} solo puede contener letras y espacios válidos (sin símbolos sueltos).`;
+  }
+  if (hasExcessiveRepeats(value.replace(/\s+/g, ''), 4)) {
+    return `${label} contiene caracteres repetidos incoherentes.`;
+  }
+  return null;
+}
+
+function validateDocumentValue(rawValue, items, currentId, entityLabel) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return `El documento del ${entityLabel} es obligatorio.`;
+  if (value.length < VALIDATION_RULES.documento.min || value.length > VALIDATION_RULES.documento.max) {
+    return `El documento debe tener entre ${VALIDATION_RULES.documento.min} y ${VALIDATION_RULES.documento.max} caracteres.`;
+  }
+  if (!VALIDATION_RULES.documento.pattern.test(value)) {
+    return 'El documento solo admite letras y dígitos (con al menos un número, sin símbolos ni espacios).';
+  }
+  if (/^([0-9A-Za-z])\1+$/.test(value)) {
+    return 'El documento no puede ser una secuencia idéntica de caracteres.';
+  }
+  const duplicate = (items || []).find(
+    item => normalizeKey(item.documento) === normalizeKey(value) && String(item.id) !== String(currentId)
+  );
+  if (duplicate) {
+    return `Documento duplicado: ya existe un ${entityLabel} con el documento ${value}.`;
+  }
+  return null;
+}
+
+function validateEmailValue(rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return 'El correo electrónico es obligatorio.';
+  if (value.length > VALIDATION_RULES.correo.max) {
+    return `El correo no puede superar ${VALIDATION_RULES.correo.max} caracteres.`;
+  }
+  if (value.includes('..') || !VALIDATION_RULES.correo.pattern.test(value)) {
+    return 'Ingresa un correo electrónico válido (ej: nombre@dominio.com).';
+  }
+  return null;
+}
+
+function validatePhoneValue(rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return null;
+  if (!VALIDATION_RULES.telefono.pattern.test(value) || /--|-$/.test(value)) {
+    return 'Teléfono inválido: usa solo dígitos (7 a 15), espacios o guiones simples.';
+  }
+  const digits = value.replace(/\D/g, '');
+  if (digits.length < VALIDATION_RULES.telefono.minDigits || digits.length > VALIDATION_RULES.telefono.maxDigits) {
+    return `El teléfono debe contener entre ${VALIDATION_RULES.telefono.minDigits} y ${VALIDATION_RULES.telefono.maxDigits} dígitos.`;
+  }
+  if (/^(\d)\1+$/.test(digits)) {
+    return 'El número de teléfono no puede tener todos sus dígitos iguales.';
+  }
+  return null;
+}
+
+function validateCityValue(rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return null;
+  if (value.length < VALIDATION_RULES.ciudad.min || value.length > VALIDATION_RULES.ciudad.max) {
+    return `La ciudad debe tener entre ${VALIDATION_RULES.ciudad.min} y ${VALIDATION_RULES.ciudad.max} caracteres.`;
+  }
+  if (/\d/.test(value)) {
+    return 'La ciudad no puede contener números.';
+  }
+  if (!VALIDATION_RULES.ciudad.pattern.test(value) || hasExcessiveRepeats(value, 4)) {
+    return 'Ingresa una ciudad válida (solo letras, sin símbolos repetidos).';
+  }
+  return null;
+}
+
+function validateBirthDateValue(rawValue) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return null;
+  if (!isValidIsoDate(value)) {
+    return 'Fecha de nacimiento inválida (formato AAAA-MM-DD).';
+  }
+  const today = getTodayIsoLocal();
+  if (value > today) {
+    return 'La fecha de nacimiento no puede ser una fecha futura.';
+  }
+  if (value < VALIDATION_RULES.minBirthDate) {
+    return `La fecha de nacimiento no puede ser anterior a ${VALIDATION_RULES.minBirthDate}.`;
+  }
+  if (calculateAgeFromIso(value, today) < VALIDATION_RULES.minAgeYears) {
+    return `Edad incoherente: el aprendiz debe tener al menos ${VALIDATION_RULES.minAgeYears} años.`;
+  }
+  return null;
+}
+
+function validateAcademicText(rawValue, label, rule) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return `El campo ${label} es obligatorio.`;
+  if (value.length < rule.min || value.length > rule.max) {
+    return `${label} debe tener entre ${rule.min} y ${rule.max} caracteres.`;
+  }
+  if (countLetters(value) < rule.minLetters) {
+    return `${label} debe incluir al menos ${rule.minLetters} letras y no puede ser solo números o símbolos.`;
+  }
+  if (!rule.pattern.test(value) || hasExcessiveRepeats(value.replace(/\s+/g, ''), 5)) {
+    return `${label} contiene caracteres no permitidos o repetidos en exceso.`;
+  }
+  return null;
+}
+
+function validateOptionalDescription(rawValue, label) {
+  const value = String(rawValue ?? '').trim();
+  if (!value) return null;
+  if (value.length < 3 || value.length > VALIDATION_RULES.descripcionMax) {
+    return `${label} debe tener entre 3 y ${VALIDATION_RULES.descripcionMax} caracteres si se especifica.`;
+  }
+  if (!hasAlphanumeric(value)) {
+    return `${label} no puede estar compuesta únicamente por símbolos.`;
+  }
+  return null;
+}
+
+const FIELD_VALIDATORS = {
+  aprendices: {
+    documento: (v, { currentId, targetState }) => validateDocumentValue(v, targetState.aprendices, currentId, 'aprendiz'),
+    nombres: (v) => validatePersonName(v, 'Nombres'),
+    apellidos: (v) => validatePersonName(v, 'Apellidos'),
+    correo: (v) => validateEmailValue(v),
+    telefono: (v) => validatePhoneValue(v),
+    ciudad: (v) => validateCityValue(v),
+    fechaNacimiento: (v) => validateBirthDateValue(v),
+    estado: (v) => (['Activo', 'Inactivo'].includes(v) ? null : 'El estado del aprendiz debe ser "Activo" o "Inactivo".')
+  },
+  programas: {
+    nombre: (v) => validateAcademicText(v, 'Nombre del programa', VALIDATION_RULES.tituloAcademico),
+    codigo: (v, { currentId, targetState }) => {
+      const code = String(v ?? '').trim().toUpperCase();
+      if (!code) return 'El código del programa es obligatorio.';
+      if (code.length < VALIDATION_RULES.codigoPrograma.min || code.length > VALIDATION_RULES.codigoPrograma.max) {
+        return `El código debe tener entre ${VALIDATION_RULES.codigoPrograma.min} y ${VALIDATION_RULES.codigoPrograma.max} caracteres.`;
+      }
+      if (!VALIDATION_RULES.codigoPrograma.pattern.test(code) || !hasAlphanumeric(code)) {
+        return 'El código solo admite letras, números y guiones internos (ej: ADSO-01).';
+      }
+      const duplicate = (targetState.programas || []).find(
+        p => normalizeKey(p.codigo) === normalizeKey(code) && String(p.id) !== String(currentId)
+      );
+      return duplicate ? `Código duplicado: ya existe un programa con el código ${code}.` : null;
+    },
+    nivel: (v) => (COLLECTION_SCHEMAS.programas.enumFields.nivel.includes(v) ? null : 'Selecciona un nivel de formación válido.'),
+    duracion: (v) => {
+      if (typeof v !== 'number' || !Number.isInteger(v) || Number.isNaN(v)) {
+        return 'La duración debe ser un número entero de meses.';
+      }
+      if (v < VALIDATION_RULES.duracionMeses.min || v > VALIDATION_RULES.duracionMeses.max) {
+        return `La duración debe estar entre ${VALIDATION_RULES.duracionMeses.min} y ${VALIDATION_RULES.duracionMeses.max} meses.`;
+      }
+      return null;
+    },
+    estado: (v) => (typeof v === 'boolean' ? null : 'El estado del programa debe ser Activo o Inactivo.')
+  },
+  instructores: {
+    documento: (v, { currentId, targetState }) => validateDocumentValue(v, targetState.instructores, currentId, 'instructor'),
+    nombres: (v) => validatePersonName(v, 'Nombres'),
+    apellidos: (v) => validatePersonName(v, 'Apellidos'),
+    correo: (v) => validateEmailValue(v),
+    especialidad: (v) => validateAcademicText(v, 'Especialidad', VALIDATION_RULES.especialidad),
+    estado: (v) => (v === undefined || typeof v === 'boolean' ? null : 'El estado del instructor debe ser booleano.')
+  },
+  cursos: {
+    nombre: (v, { currentId, targetState }) => {
+      const textErr = validateAcademicText(v, 'Nombre del curso', VALIDATION_RULES.tituloAcademico);
+      if (textErr) return textErr;
+      const duplicate = (targetState.cursos || []).find(
+        c => normalizeKey(c.nombre) === normalizeKey(v) && String(c.id) !== String(currentId)
+      );
+      return duplicate ? `Ya existe un curso registrado con el nombre "${String(v).trim()}".` : null;
+    },
+    descripcion: (v) => validateOptionalDescription(v, 'Descripción'),
+    horas: (v) => {
+      if (typeof v !== 'number' || !Number.isInteger(v) || Number.isNaN(v)) {
+        return 'La intensidad horaria debe ser un número entero.';
+      }
+      if (v < VALIDATION_RULES.horasCurso.min || v > VALIDATION_RULES.horasCurso.max) {
+        return `Las horas deben estar entre ${VALIDATION_RULES.horasCurso.min} y ${VALIDATION_RULES.horasCurso.max}.`;
+      }
+      return null;
+    },
+    instructorId: (v, { targetState }) => {
+      if (v === null || v === undefined || String(v).trim() === '') return null;
+      const instructor = (targetState.instructores || []).find(i => String(i.id) === String(v));
+      if (!instructor) return `Integridad referencial: el instructor #${v} no existe.`;
+      if (instructor.estado === false) return `El instructor ${instructor.nombres} ${instructor.apellidos} está inactivo.`;
+      return null;
+    },
+    estado: (v) => (['Disponible', 'En Curso', 'Cerrado'].includes(v) ? null : 'Estado de curso inválido.')
+  },
+  matriculas: {
+    aprendizId: (v, { targetState }) => {
+      if (v === null || v === undefined || String(v).trim() === '') return 'Debes seleccionar un aprendiz.';
+      const aprendiz = (targetState.aprendices || []).find(a => String(a.id) === String(v));
+      if (!aprendiz) return `Integridad referencial: el aprendiz #${v} no existe.`;
+      if (aprendiz.estado !== 'Activo') {
+        return `No se puede matricular a ${aprendiz.nombres} ${aprendiz.apellidos} porque está ${aprendiz.estado}.`;
+      }
+      return null;
+    },
+    cursoId: (v, { data, targetState }) => {
+      if (v === null || v === undefined || String(v).trim() === '') return 'Debes seleccionar un curso.';
+      const curso = (targetState.cursos || []).find(c => String(c.id) === String(v));
+      if (!curso) return `Integridad referencial: el curso #${v} no existe.`;
+      if (curso.estado === 'Cerrado') return `No se puede matricular en "${curso.nombre}" porque el curso está Cerrado.`;
+      if (data?.aprendizId !== null && data?.aprendizId !== undefined && String(data.aprendizId).trim() !== '') {
+        const duplicate = (targetState.matriculas || []).find(
+          m =>
+            String(m.aprendizId) === String(data.aprendizId) &&
+            String(m.cursoId) === String(v) &&
+            m.estado !== 'Retirado'
+        );
+        if (duplicate) {
+          return `El aprendiz ya tiene una matrícula vigente (${duplicate.estado}) en "${curso.nombre}".`;
+        }
+      }
+      return null;
+    },
+    fechaMatricula: (v) => {
+      const value = String(v ?? '').trim();
+      if (!value) return 'La fecha de matrícula es obligatoria.';
+      if (!isValidIsoDate(value)) return 'Fecha de matrícula inválida (AAAA-MM-DD).';
+      if (value < VALIDATION_RULES.minAcademicDate) {
+        return `La fecha de matrícula no puede ser anterior a ${VALIDATION_RULES.minAcademicDate}.`;
+      }
+      if (value > getTodayIsoLocal()) {
+        return 'La fecha de matrícula no puede ser una fecha futura.';
+      }
+      return null;
+    },
+    estado: (v) => (['Matriculado', 'Finalizado', 'Retirado'].includes(v) ? null : 'Estado de matrícula inválido.')
+  },
+  calificaciones: {
+    matriculaId: (v, { currentId, targetState }) => {
+      if (v === null || v === undefined || String(v).trim() === '') return 'La matrícula asociada es obligatoria.';
+      const matricula = (targetState.matriculas || []).find(m => String(m.id) === String(v));
+      if (!matricula) return `Integridad referencial: la matrícula #${v} no existe.`;
+      if (matricula.estado === 'Retirado') {
+        return 'No se pueden registrar calificaciones sobre una matrícula en estado Retirado.';
+      }
+      const duplicate = (targetState.calificaciones || []).find(
+        q => String(q.matriculaId) === String(v) && String(q.id) !== String(currentId)
+      );
+      if (duplicate) {
+        return `Calificación duplicada: la matrícula #${v} ya tiene una calificación registrada.`;
+      }
+      return null;
+    },
+    nota: (v) => {
+      if (typeof v !== 'number' || Number.isNaN(v) || !Number.isFinite(v)) {
+        return 'La nota debe ser un número válido entre 0.0 y 5.0.';
+      }
+      if (v < VALIDATION_RULES.nota.min || v > VALIDATION_RULES.nota.max) {
+        return `La nota debe estar entre ${VALIDATION_RULES.nota.min.toFixed(1)} y ${VALIDATION_RULES.nota.max.toFixed(1)}.`;
+      }
+      return null;
+    },
+    fecha: (v, { data, targetState }) => {
+      const value = String(v ?? '').trim();
+      if (!value) return 'La fecha de la calificación es obligatoria.';
+      if (!isValidIsoDate(value)) return 'Fecha de calificación inválida (AAAA-MM-DD).';
+      if (value < VALIDATION_RULES.minAcademicDate) {
+        return `La fecha no puede ser anterior a ${VALIDATION_RULES.minAcademicDate}.`;
+      }
+      if (value > getTodayIsoLocal()) {
+        return 'La fecha de la calificación no puede ser una fecha futura.';
+      }
+      const matricula = (targetState.matriculas || []).find(m => String(m.id) === String(data?.matriculaId));
+      if (matricula?.fechaMatricula && isValidIsoDate(matricula.fechaMatricula) && value < matricula.fechaMatricula) {
+        return `Fecha incoherente: no puede ser anterior a la matrícula (${matricula.fechaMatricula}).`;
+      }
+      return null;
+    },
+    observacion: (v) => validateOptionalDescription(v, 'Observación')
+  }
+};
+
+function validateCollectionField(collection, field, value, context = {}) {
+  const validators = FIELD_VALIDATORS[collection];
+  if (!validators || !validators[field]) return null;
+  return validators[field](value, {
+    data: context.data || {},
+    currentId: context.currentId ?? '',
+    targetState: context.targetState || state
+  });
+}
+
+function validateCollectionRecord(collection, data, currentId = '', targetState = state) {
+  const schemaError = validateSchemaAndTypes(collection, data);
+  const validators = FIELD_VALIDATORS[collection] || {};
+  const errorsByField = {};
+  let firstError = schemaError;
+
+  for (const field of Object.keys(validators)) {
+    const err = validators[field](data[field], { data, currentId, targetState });
+    if (err) {
+      errorsByField[field] = err;
+      if (!firstError) firstError = err;
+    }
+  }
+
+  return {
+    error: firstError,
+    errorsByField
+  };
 }
 
 function parseStrictInteger(raw) {
@@ -655,141 +1025,261 @@ function parseReferenceId(rawId) {
 }
 
 function validateAprendizData(data, currentId = '', targetState = state) {
-  const schemaError = validateSchemaAndTypes('aprendices', data);
-  if (schemaError) return schemaError;
-
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento.trim())) {
-    return 'El documento debe tener entre 4 y 20 caracteres alfanuméricos.';
-  }
-  if (!isValidEmail(data.correo)) {
-    return 'Ingresa un correo electrónico válido.';
-  }
-  const estado = data.estado ?? 'Activo';
-  if (estado !== 'Activo' && estado !== 'Inactivo') {
-    return 'El estado del aprendiz debe ser "Activo" o "Inactivo".';
-  }
-  const duplicate = (targetState.aprendices || []).find(
-    a => normalizeKey(a.documento) === normalizeKey(data.documento) && String(a.id) !== String(currentId)
-  );
-  if (duplicate) {
-    return `Documento duplicado: ya existe el aprendiz ${duplicate.nombres} ${duplicate.apellidos} con documento ${data.documento}.`;
-  }
-  return null;
+  return validateCollectionRecord('aprendices', data, currentId, targetState).error;
 }
 
 function validateProgramaData(data, currentId = '', targetState = state) {
-  const schemaError = validateSchemaAndTypes('programas', data);
-  if (schemaError) return schemaError;
-
-  if (data.duracion < 1) {
-    return 'La duración del programa debe ser mayor o igual a 1 mes.';
-  }
-  const duplicate = (targetState.programas || []).find(
-    p => normalizeKey(p.codigo) === normalizeKey(data.codigo) && String(p.id) !== String(currentId)
-  );
-  if (duplicate) {
-    return `Código duplicado: ya existe un programa con el código ${data.codigo}.`;
-  }
-  return null;
+  return validateCollectionRecord('programas', data, currentId, targetState).error;
 }
 
 function validateCursoData(data, currentId = '', targetState = state) {
-  const schemaError = validateSchemaAndTypes('cursos', data);
-  if (schemaError) return schemaError;
-
-  if (data.horas < 1) {
-    return 'La intensidad horaria del curso debe ser mayor a 0.';
-  }
-  const duplicate = (targetState.cursos || []).find(
-    c => normalizeKey(c.nombre) === normalizeKey(data.nombre) && String(c.id) !== String(currentId)
-  );
-  if (duplicate) {
-    return `Ya existe un curso registrado con el nombre "${data.nombre}".`;
-  }
-  if (data.instructorId !== null && data.instructorId !== undefined && String(data.instructorId).trim() !== '') {
-    const instructor = (targetState.instructores || []).find(i => String(i.id) === String(data.instructorId));
-    if (!instructor) {
-      return `Integridad referencial: el instructor #${data.instructorId} no existe en el sistema.`;
-    }
-    if (instructor.estado === false) {
-      return `El instructor ${instructor.nombres} ${instructor.apellidos} está inactivo.`;
-    }
-  }
-  return null;
+  return validateCollectionRecord('cursos', data, currentId, targetState).error;
 }
 
 function validateInstructorData(data, currentId = '', targetState = state) {
-  const schemaError = validateSchemaAndTypes('instructores', data);
-  if (schemaError) return schemaError;
-
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento.trim())) {
-    return 'El documento del instructor debe tener entre 4 y 20 caracteres alfanuméricos.';
-  }
-  if (!isValidEmail(data.correo)) {
-    return 'Ingresa un correo electrónico válido para el instructor.';
-  }
-  const duplicate = (targetState.instructores || []).find(
-    i => normalizeKey(i.documento) === normalizeKey(data.documento) && String(i.id) !== String(currentId)
-  );
-  if (duplicate) {
-    return `Documento duplicado: ya existe un instructor con documento ${data.documento}.`;
-  }
-  return null;
+  return validateCollectionRecord('instructores', data, currentId, targetState).error;
 }
 
 function validateMatriculaData(data, targetState = state) {
-  const schemaError = validateSchemaAndTypes('matriculas', data);
-  if (schemaError) return schemaError;
-
-  if (String(data.aprendizId).trim() === '' || String(data.cursoId).trim() === '') {
-    return 'Debes seleccionar un aprendiz y un curso válidos.';
-  }
-  const aprendiz = (targetState.aprendices || []).find(a => String(a.id) === String(data.aprendizId));
-  if (!aprendiz) {
-    return `Integridad referencial: el aprendiz #${data.aprendizId} no existe.`;
-  }
-  if (aprendiz.estado !== 'Activo') {
-    return `No se puede matricular a ${aprendiz.nombres} ${aprendiz.apellidos} porque su estado es ${aprendiz.estado}.`;
-  }
-
-  const curso = (targetState.cursos || []).find(c => String(c.id) === String(data.cursoId));
-  if (!curso) {
-    return `Integridad referencial: el curso #${data.cursoId} no existe.`;
-  }
-  if (curso.estado === 'Cerrado') {
-    return `No se puede matricular en "${curso.nombre}" porque el curso está Cerrado.`;
-  }
-
-  const duplicate = (targetState.matriculas || []).find(
-    m =>
-      String(m.aprendizId) === String(data.aprendizId) &&
-      String(m.cursoId) === String(data.cursoId) &&
-      m.estado !== 'Retirado'
-  );
-  if (duplicate) {
-    return `El aprendiz ya tiene una matrícula vigente (${duplicate.estado}) en "${curso.nombre}".`;
-  }
-  return null;
+  return validateCollectionRecord('matriculas', data, '', targetState).error;
 }
 
-function validateCalificacionData(data, targetState = state) {
-  const schemaError = validateSchemaAndTypes('calificaciones', data);
-  if (schemaError) return schemaError;
+function validateCalificacionData(data, currentId = '', targetState = state) {
+  // Permite invocar validateCalificacionData(data, targetState) o validateCalificacionData(data, currentId, targetState)
+  if (isPlainObject(currentId)) {
+    return validateCollectionRecord('calificaciones', data, '', currentId).error;
+  }
+  return validateCollectionRecord('calificaciones', data, currentId, targetState).error;
+}
 
-  if (String(data.matriculaId).trim() === '') {
-    return 'La calificación debe estar asociada a una matrícula válida.';
+const FORM_CONFIGS = {
+  formAprendiz: {
+    collection: 'aprendices',
+    getId: () => document.getElementById('aprendizId')?.value || '',
+    getData: () => ({
+      documento: document.getElementById('aprendizDoc')?.value.trim() || '',
+      nombres: document.getElementById('aprendizNombres')?.value.trim() || '',
+      apellidos: document.getElementById('aprendizApellidos')?.value.trim() || '',
+      correo: document.getElementById('aprendizCorreo')?.value.trim() || '',
+      telefono: document.getElementById('aprendizTelefono')?.value.trim() || '',
+      ciudad: document.getElementById('aprendizCiudad')?.value.trim() || '',
+      fechaNacimiento: document.getElementById('aprendizFechaNac')?.value || '',
+      estado: document.getElementById('aprendizEstado')?.value || 'Activo'
+    }),
+    fieldToInput: {
+      documento: 'aprendizDoc',
+      nombres: 'aprendizNombres',
+      apellidos: 'aprendizApellidos',
+      correo: 'aprendizCorreo',
+      telefono: 'aprendizTelefono',
+      ciudad: 'aprendizCiudad',
+      fechaNacimiento: 'aprendizFechaNac',
+      estado: 'aprendizEstado'
+    }
+  },
+  formPrograma: {
+    collection: 'programas',
+    getId: () => document.getElementById('programaId')?.value || '',
+    getData: () => ({
+      nombre: document.getElementById('programaNombre')?.value.trim() || '',
+      codigo: (document.getElementById('programaCodigo')?.value.trim() || '').toUpperCase(),
+      nivel: document.getElementById('programaNivel')?.value || '',
+      duracion: parseStrictInteger(document.getElementById('programaDuracion')?.value),
+      estado: document.getElementById('programaEstado')?.value === 'true'
+    }),
+    fieldToInput: {
+      nombre: 'programaNombre',
+      codigo: 'programaCodigo',
+      nivel: 'programaNivel',
+      duracion: 'programaDuracion',
+      estado: 'programaEstado'
+    }
+  },
+  formCurso: {
+    collection: 'cursos',
+    getId: () => document.getElementById('cursoId')?.value || '',
+    getData: () => ({
+      nombre: document.getElementById('cursoNombre')?.value.trim() || '',
+      descripcion: document.getElementById('cursoDesc')?.value.trim() || '',
+      horas: parseStrictInteger(document.getElementById('cursoHoras')?.value),
+      instructorId: parseReferenceId(document.getElementById('cursoInstructorId')?.value),
+      estado: document.getElementById('cursoEstado')?.value || 'Disponible'
+    }),
+    fieldToInput: {
+      nombre: 'cursoNombre',
+      descripcion: 'cursoDesc',
+      horas: 'cursoHoras',
+      instructorId: 'cursoInstructorId',
+      estado: 'cursoEstado'
+    }
+  },
+  formInstructor: {
+    collection: 'instructores',
+    getId: () => document.getElementById('instructorId')?.value || '',
+    getData: () => ({
+      documento: document.getElementById('instDoc')?.value.trim() || '',
+      nombres: document.getElementById('instNombres')?.value.trim() || '',
+      apellidos: document.getElementById('instApellidos')?.value.trim() || '',
+      correo: document.getElementById('instCorreo')?.value.trim() || '',
+      especialidad: document.getElementById('instEspecialidad')?.value.trim() || '',
+      estado: true
+    }),
+    fieldToInput: {
+      documento: 'instDoc',
+      nombres: 'instNombres',
+      apellidos: 'instApellidos',
+      correo: 'instCorreo',
+      especialidad: 'instEspecialidad'
+    }
+  },
+  formMatricula: {
+    collection: 'matriculas',
+    getId: () => '',
+    getData: () => ({
+      aprendizId: parseReferenceId(document.getElementById('matAprendizId')?.value),
+      cursoId: parseReferenceId(document.getElementById('matCursoId')?.value),
+      fechaMatricula: document.getElementById('matFecha')?.value || '',
+      estado: document.getElementById('matEstado')?.value || 'Matriculado'
+    }),
+    fieldToInput: {
+      aprendizId: 'matAprendizId',
+      cursoId: 'matCursoId',
+      fechaMatricula: 'matFecha',
+      estado: 'matEstado'
+    },
+    linkedInputs: {
+      matAprendizId: ['matCursoId'],
+      matCursoId: ['matAprendizId']
+    }
+  },
+  formCalificacion: {
+    collection: 'calificaciones',
+    getId: () => document.getElementById('califId')?.value || '',
+    getData: () => ({
+      matriculaId: parseReferenceId(document.getElementById('califMatriculaId')?.value),
+      nota: parseStrictFloat(document.getElementById('califNota')?.value),
+      observacion: document.getElementById('califObservacion')?.value.trim() || '',
+      fecha: document.getElementById('califFecha')?.value || ''
+    }),
+    fieldToInput: {
+      nota: 'califNota',
+      fecha: 'califFecha',
+      observacion: 'califObservacion'
+    }
   }
-  const matricula = (targetState.matriculas || []).find(m => String(m.id) === String(data.matriculaId));
-  if (!matricula) {
-    return `Integridad referencial: la matrícula #${data.matriculaId} asociada no existe.`;
+};
+
+function getOrCreateFieldErrorElement(inputEl) {
+  if (!inputEl || typeof inputEl.closest !== 'function') return null;
+  const group = inputEl.closest('.form-group');
+  if (!group) return null;
+
+  let errEl = group.querySelector(`.field-error-msg[data-error-for="${inputEl.id}"]`);
+  if (!errEl) {
+    errEl = document.createElement('small');
+    errEl.className = 'field-error-msg';
+    errEl.setAttribute('data-error-for', inputEl.id);
+    errEl.setAttribute('role', 'alert');
+    group.appendChild(errEl);
   }
-  if (matricula.estado === 'Retirado') {
-    return 'No se pueden registrar calificaciones sobre una matrícula en estado Retirado.';
+  return errEl;
+}
+
+function setFieldError(inputId, message) {
+  const inputEl = document.getElementById(inputId);
+  if (!inputEl) return;
+
+  const errEl = getOrCreateFieldErrorElement(inputEl);
+  if (message) {
+    inputEl.classList?.add('input-invalid');
+    inputEl.setAttribute?.('aria-invalid', 'true');
+    if (errEl) {
+      errEl.textContent = message;
+      errEl.classList.add('visible');
+    }
+  } else {
+    inputEl.classList?.remove('input-invalid');
+    inputEl.setAttribute?.('aria-invalid', 'false');
+    if (errEl) {
+      errEl.textContent = '';
+      errEl.classList.remove('visible');
+    }
   }
-  if (data.nota < 0 || data.nota > 5) {
-    return 'La nota debe estar entre 0.0 y 5.0.';
+}
+
+function clearFormValidationErrors(formId) {
+  const cfg = FORM_CONFIGS[formId];
+  if (!cfg) return;
+  Object.values(cfg.fieldToInput).forEach(inputId => setFieldError(inputId, null));
+}
+
+function validateFormFieldElement(formId, inputId, targetState = state, propagateLinks = true) {
+  const cfg = FORM_CONFIGS[formId];
+  if (!cfg) return null;
+
+  const entry = Object.entries(cfg.fieldToInput).find(([, id]) => id === inputId);
+  if (!entry) return null;
+
+  const [fieldName] = entry;
+  const data = cfg.getData();
+  const currentId = cfg.getId();
+  const error = validateCollectionField(cfg.collection, fieldName, data[fieldName], {
+    data,
+    currentId,
+    targetState
+  });
+
+  setFieldError(inputId, error);
+
+  if (propagateLinks && cfg.linkedInputs && cfg.linkedInputs[inputId]) {
+    for (const linkedInputId of cfg.linkedInputs[inputId]) {
+      const linkedEl = document.getElementById(linkedInputId);
+      const hasValueOrError = linkedEl && (String(linkedEl.value || '').trim() !== '' || linkedEl.classList?.contains('input-invalid'));
+      if (hasValueOrError) {
+        validateFormFieldElement(formId, linkedInputId, targetState, false);
+      }
+    }
   }
-  return null;
+
+  return error;
+}
+
+function validateAndDisplayFormErrors(formId, targetState = state) {
+  const cfg = FORM_CONFIGS[formId];
+  if (!cfg) return null;
+
+  const data = cfg.getData();
+  const currentId = cfg.getId();
+  const { error, errorsByField } = validateCollectionRecord(cfg.collection, data, currentId, targetState);
+
+  let firstInvalidInputId = null;
+  for (const [fieldName, inputId] of Object.entries(cfg.fieldToInput)) {
+    const fieldErr = errorsByField[fieldName] || null;
+    setFieldError(inputId, fieldErr);
+    if (fieldErr && !firstInvalidInputId) {
+      firstInvalidInputId = inputId;
+    }
+  }
+
+  if (firstInvalidInputId) {
+    document.getElementById(firstInvalidInputId)?.focus?.();
+  }
+
+  return error;
+}
+
+function setupInstantFieldValidation() {
+  for (const [formId, cfg] of Object.entries(FORM_CONFIGS)) {
+    for (const inputId of Object.values(cfg.fieldToInput)) {
+      const el = document.getElementById(inputId);
+      if (!el || typeof el.addEventListener !== 'function') continue;
+
+      const handler = () => validateFormFieldElement(formId, inputId, state, true);
+      el.addEventListener('input', handler);
+      el.addEventListener('change', handler);
+      el.addEventListener('paste', () => setTimeout(handler, 0));
+    }
+  }
 }
 
 function checkReferentialIntegrityBeforeDelete(resource, id, targetState = state) {
@@ -837,12 +1327,9 @@ async function saveAprendiz(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateAprendizData(data, id, freshState);
+    const validationError = validateAndDisplayFormErrors('formAprendiz', freshState);
     if (validationError) {
       showToast(validationError, 'error');
-      if (validationError.toLowerCase().includes('documento')) {
-        document.getElementById('aprendizDoc')?.focus();
-      }
       return;
     }
 
@@ -911,7 +1398,7 @@ async function savePrograma(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateProgramaData(data, id, freshState);
+    const validationError = validateAndDisplayFormErrors('formPrograma', freshState);
     if (validationError) {
       showToast(validationError, 'error');
       return;
@@ -961,7 +1448,7 @@ async function saveCurso(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateCursoData(data, id, freshState);
+    const validationError = validateAndDisplayFormErrors('formCurso', freshState);
     if (validationError) {
       showToast(validationError, 'error');
       return;
@@ -1012,7 +1499,7 @@ async function saveInstructor(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateInstructorData(data, id, freshState);
+    const validationError = validateAndDisplayFormErrors('formInstructor', freshState);
     if (validationError) {
       showToast(validationError, 'error');
       return;
@@ -1061,7 +1548,7 @@ async function saveMatricula(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateMatriculaData(data, freshState);
+    const validationError = validateAndDisplayFormErrors('formMatricula', freshState);
     if (validationError) {
       showToast(validationError, 'error');
       return;
@@ -1086,13 +1573,13 @@ function openModalCalificacion(matriculaId, apNombre, cursoNombre) {
   if (existing) {
     document.getElementById('califId').value = existing.id;
     document.getElementById('califNota').value = existing.nota;
-    document.getElementById('califFecha').value = existing.fecha || new Date().toISOString().split('T')[0];
+    document.getElementById('califFecha').value = existing.fecha || getTodayIsoLocal();
     document.getElementById('califObservacion').value = existing.observacion || '';
     document.getElementById('modalCalifTitle').textContent = 'Modificar Calificación';
   } else {
     document.getElementById('califId').value = '';
     document.getElementById('califNota').value = '';
-    document.getElementById('califFecha').value = new Date().toISOString().split('T')[0];
+    document.getElementById('califFecha').value = getTodayIsoLocal();
     document.getElementById('califObservacion').value = '';
     document.getElementById('modalCalifTitle').textContent = 'Asignar Calificación';
   }
@@ -1113,7 +1600,7 @@ async function saveCalificacion(e) {
 
   try {
     const freshState = await syncStateFromServer();
-    const validationError = validateCalificacionData(data, freshState);
+    const validationError = validateAndDisplayFormErrors('formCalificacion', freshState);
     if (validationError) {
       showToast(validationError, 'error');
       return;
@@ -1189,6 +1676,14 @@ async function runNotFoundTest() {
 function openModal(modalId) {
   const modal = document.getElementById(modalId);
   if (!modal) return;
+  const form = modal.querySelector('form');
+  if (form && form.id) {
+    clearFormValidationErrors(form.id);
+  }
+  if (modalId === 'modalMatricula') {
+    const matFecha = document.getElementById('matFecha');
+    if (matFecha && !matFecha.value) matFecha.value = getTodayIsoLocal();
+  }
   modal.classList.add('open');
 }
 
@@ -1203,6 +1698,9 @@ function closeModal(modalId) {
     form.reset();
     const hiddenId = form.querySelector('input[type="hidden"]');
     if (hiddenId) hiddenId.value = '';
+    if (form.id) {
+      clearFormValidationErrors(form.id);
+    }
   }
 
   // Restaurar títulos
@@ -1525,7 +2023,7 @@ const TEMPLATES = {
       {
         aprendizId: 1,
         cursoId: 2,
-        fechaMatricula: new Date().toISOString().split('T')[0],
+        fechaMatricula: getTodayIsoLocal(),
         estado: "Matriculado"
       }
     ]
@@ -1537,7 +2035,7 @@ const TEMPLATES = {
         matriculaId: 1,
         nota: 4.8,
         observacion: "Excelente rendimiento y entrega puntual",
-        fecha: new Date().toISOString().split('T')[0]
+        fecha: getTodayIsoLocal()
       }
     ]
   }

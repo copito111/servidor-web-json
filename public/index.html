@@ -37,6 +37,9 @@
         <span class="status-dot"></span>
         <span class="status-text">Comprobando conexión...</span>
       </div>
+      <button id="btnTest404" class="btn btn-warning btn-sm" onclick="runNotFoundTest()" title="Ejecutar prueba controlada de error 404 Not Found">
+        <span>Probar 404</span>
+      </button>
       <button id="btnRefreshAll" class="btn btn-secondary btn-sm" title="Recargar datos">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
@@ -151,7 +154,7 @@
       <div class="sidebar-footer">
         <div class="sidebar-file-info">
           <span class="file-label">Archivo origen:</span>
-          <code class="file-name">message.json</code>
+          <code class="file-name">db.json</code>
         </div>
         <button class="btn-sidebar-download" onclick="downloadCurrentJson()">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -169,7 +172,7 @@
         <div class="section-header">
           <div>
             <h2 class="section-title">Resumen del Servidor</h2>
-            <p class="section-desc">Métricas y datos sincronizados en tiempo real con <code>message.json</code></p>
+            <p class="section-desc">Métricas y datos sincronizados en tiempo real con <code>db.json</code></p>
           </div>
           <button class="btn btn-primary" onclick="openModal('modalAprendiz')">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -442,7 +445,7 @@
         <div class="section-header json-center-header">
           <div>
             <h2 class="section-title">Centro JSON (Alimentar y Recibir)</h2>
-            <p class="section-desc">Consulta el JSON completo del servidor o envía nuevos datos JSON hacia <code>message.json</code></p>
+            <p class="section-desc">Consulta el JSON completo del servidor o envía nuevos datos JSON hacia <code>db.json</code></p>
           </div>
           <div class="header-actions-right">
             <span class="update-clock" id="clockUpdated">Actualizado --:--:--</span>
@@ -467,7 +470,7 @@
             </div>
 
             <div class="json-card-controls">
-              <select id="viewerEndpoint" class="select-control" onchange="fetchViewerData()">
+              <select id="viewerEndpoint" class="select-control" onchange="fetchViewerData(true)">
                 <option value="all">Base completa (/api/json)</option>
                 <option value="programas">Programas (/programas)</option>
                 <option value="aprendices">Aprendices (/aprendices)</option>
@@ -477,9 +480,9 @@
                 <option value="calificaciones">Calificaciones (/calificaciones)</option>
               </select>
 
-              <input type="text" id="viewerFilter" class="input-control" placeholder="Filtro opcional ej: estado=" onkeydown="if(event.key==='Enter') fetchViewerData()">
+              <input type="text" id="viewerFilter" class="input-control" placeholder="Filtro opcional ej: estado=" onkeydown="if(event.key==='Enter') fetchViewerData(true)">
 
-              <button class="btn btn-emerald btn-sm" onclick="fetchViewerData()">
+              <button class="btn btn-emerald btn-sm" onclick="fetchViewerData(true)">
                 Consultar
               </button>
             </div>
@@ -815,6 +818,7 @@
   <!-- Toast Notification Container -->
   <div id="toastContainer" class="toast-container"></div>
 
+  <script src="api.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

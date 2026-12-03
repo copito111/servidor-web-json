@@ -1,7 +1,4 @@
-// Configuración de la API del servidor JSON
-const API_BASE = window.location.origin;
-
-// Estado global de la aplicación
+// Estado global de la aplicación (comunicación HTTP delegada a ApiService en api.js)
 const state = {
   aprendices: [],
   programas: [],
@@ -16,15 +13,14 @@ const state = {
 document.addEventListener('DOMContentLoaded', () => {
   setupNavigation();
   startClock();
-  fetchAllData();
+  fetchAllData({ showHttpToast: true });
   initDefaultEditorTemplate();
 
   // Botón refrescar
   const btnRefresh = document.getElementById('btnRefreshAll');
   if (btnRefresh) {
     btnRefresh.addEventListener('click', () => {
-      showToast('Sincronizando datos con el servidor...', 'info');
-      fetchAllData();
+      fetchAllData({ showHttpToast: true });
     });
   }
 
@@ -83,59 +79,69 @@ function switchTab(tabName) {
 
 // ==================== COMUNICACIÓN CON LA API ====================
 
-// Obtener todos los datos del servidor JSON
-async function fetchAllData() {
+// Obtener todos los datos del servidor JSON mediante ApiService
+async function fetchAllData({ showHttpToast = false } = {}) {
   updateServerStatus(null, 'Comprobando conexión...');
   try {
-    const [
-      resAprendices,
-      resProgramas,
-      resCursos,
-      resInstructores,
-      resMatriculas,
-      resCalificaciones
-    ] = await Promise.all([
-      fetch(`${API_BASE}/aprendices`),
-      fetch(`${API_BASE}/programas`),
-      fetch(`${API_BASE}/cursos`),
-      fetch(`${API_BASE}/instructores`),
-      fetch(`${API_BASE}/matriculas`),
-      fetch(`${API_BASE}/calificaciones`)
-    ]);
+    const result = await ApiService.fetchAllCollections();
+    const collections = result.data;
 
-    if (!resAprendices.ok) throw new Error('Error al conectar con la API');
-
-    state.aprendices = await resAprendices.json();
-    state.programas = await resProgramas.json();
-    state.cursos = await resCursos.json();
-    state.instructores = await resInstructores.json();
-    state.matriculas = await resMatriculas.json();
-    state.calificaciones = await resCalificaciones.json();
+    state.aprendices = collections.aprendices;
+    state.programas = collections.programas;
+    state.cursos = collections.cursos;
+    state.instructores = collections.instructores;
+    state.matriculas = collections.matriculas;
+    state.calificaciones = collections.calificaciones;
 
     state.serverOnline = true;
-    updateServerStatus(true, 'Conectado a http://localhost:3000');
+    updateServerStatus(true, `Conectado a ${ApiService.baseUrl}`);
     renderAll();
+
+    if (showHttpToast) {
+      notifyHttpSuccess(result, 'Colecciones sincronizadas desde db.json');
+    }
   } catch (err) {
     console.error('Error cargando datos del servidor:', err);
     state.serverOnline = false;
     updateServerStatus(false, 'Servidor desconectado');
-    showToast('No se pudo conectar con http://localhost:3000', 'error');
+    notifyHttpError(err, `No se pudo conectar con ${ApiService.baseUrl}`);
   }
 }
 
 function updateServerStatus(online, text) {
   const badge = document.getElementById('serverStatus');
-  if (!badge) return;
-  badge.className = 'status-badge';
-  if (online === true) {
-    badge.classList.add('online');
-  } else if (online === false) {
-    badge.classList.add('offline');
-  } else {
-    badge.classList.add('checking');
+  if (badge) {
+    badge.className = 'status-badge';
+    if (online === true) {
+      badge.classList.add('online');
+    } else if (online === false) {
+      badge.classList.add('offline');
+    } else {
+      badge.classList.add('checking');
+    }
+    const statusText = badge.querySelector('.status-text');
+    if (statusText) statusText.textContent = text;
   }
-  const statusText = badge.querySelector('.status-text');
-  if (statusText) statusText.textContent = text;
+
+  const sidebarStatus = document.getElementById('sidebarStatusText');
+  if (sidebarStatus) {
+    sidebarStatus.textContent = online === true ? 'Conectado · db.json' : text;
+  }
+}
+
+function notifyHttpSuccess(result, message) {
+  const httpLabel = ApiService.formatHttpLabel(result?.status || 200, result?.statusText || 'OK');
+  showToast(`${httpLabel} — ${message}`, 'success');
+}
+
+function notifyHttpError(err, fallbackPrefix = 'Error en la petición') {
+  if (err && typeof err.status === 'number' && err.status > 0) {
+    const httpLabel = ApiService.formatHttpLabel(err.status, err.statusText);
+    const type = err.status === 404 ? 'warning' : 'error';
+    showToast(`${httpLabel} — ${err.message.replace(`${httpLabel}: `, '')}`, type);
+    return;
+  }
+  showToast(`${fallbackPrefix}: ${err?.message || 'Error inesperado'}`, 'error');
 }
 
 // ==================== RENDERIZADO ====================
@@ -241,11 +247,20 @@ function renderAprendices(list = state.aprendices) {
       </td>
       <td>${escapeHtml(ap.ciudad || 'No especificada')}</td>
       <td>
-        <span class="chip ${ap.estado === 'Activo' ? 'chip-active' : 'chip-inactivo'}">${ap.estado}</span>
+        <span class="chip ${ap.estado === 'Activo' ? 'chip-active' : 'chip-inactivo'}">${escapeHtml(ap.estado)}</span>
       </td>
-      <td style="text-align: right;">
-        <button class="btn btn-secondary btn-sm" onclick="editAprendiz('${ap.id}')">Editar</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteRecord('aprendices', '${ap.id}')">Eliminar</button>
+      <td>
+        <div class="actions-cell">
+          <button
+            class="btn ${ap.estado === 'Activo' ? 'btn-warning' : 'btn-success-outline'} btn-sm"
+            onclick="toggleAprendizEstado('${escapeHtml(String(ap.id))}')"
+            title="${ap.estado === 'Activo' ? 'Desactivar aprendiz mediante PATCH' : 'Activar aprendiz mediante PATCH'}"
+          >
+            ${ap.estado === 'Activo' ? 'Desactivar' : 'Activar'}
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="editAprendiz('${escapeHtml(String(ap.id))}')">Editar</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRecord('aprendices', '${escapeHtml(String(ap.id))}')">Eliminar</button>
+        </div>
       </td>
     </tr>
   `).join('');
@@ -402,26 +417,215 @@ function populateSelects() {
   // Instructores para cursos
   const selectInst = document.getElementById('cursoInstructorId');
   if (selectInst) {
+    const prevInst = selectInst.value;
     selectInst.innerHTML = '<option value="">Seleccione instructor...</option>' +
-      state.instructores.map(i => `<option value="${i.id}">${escapeHtml(i.nombres)} ${escapeHtml(i.apellidos)} (${escapeHtml(i.especialidad)})</option>`).join('');
+      state.instructores.map(i => {
+        const statusTag = i.estado === false ? ' [Inactivo]' : '';
+        return `<option value="${escapeHtml(String(i.id))}">${escapeHtml(i.nombres)} ${escapeHtml(i.apellidos)} (${escapeHtml(i.especialidad)})${statusTag}</option>`;
+      }).join('');
+    if (prevInst) selectInst.value = prevInst;
   }
 
   // Aprendices para matrícula
   const selectMatAp = document.getElementById('matAprendizId');
   if (selectMatAp) {
+    const prevAp = selectMatAp.value;
     selectMatAp.innerHTML = '<option value="">Seleccione aprendiz...</option>' +
-      state.aprendices.map(a => `<option value="${a.id}">${escapeHtml(a.nombres)} ${escapeHtml(a.apellidos)} - ${a.documento}</option>`).join('');
+      state.aprendices.map(a => {
+        const statusTag = a.estado !== 'Activo' ? ` [${escapeHtml(a.estado)}]` : '';
+        return `<option value="${escapeHtml(String(a.id))}">${escapeHtml(a.nombres)} ${escapeHtml(a.apellidos)} - ${escapeHtml(a.documento)}${statusTag}</option>`;
+      }).join('');
+    if (prevAp) selectMatAp.value = prevAp;
   }
 
   // Cursos para matrícula
   const selectMatCurso = document.getElementById('matCursoId');
   if (selectMatCurso) {
+    const prevCur = selectMatCurso.value;
     selectMatCurso.innerHTML = '<option value="">Seleccione curso...</option>' +
-      state.cursos.map(c => `<option value="${c.id}">${escapeHtml(c.nombre)}</option>`).join('');
+      state.cursos.map(c => {
+        const statusTag = c.estado === 'Cerrado' ? ' [Cerrado]' : '';
+        return `<option value="${escapeHtml(String(c.id))}">${escapeHtml(c.nombre)}${statusTag}</option>`;
+      }).join('');
+    if (prevCur) selectMatCurso.value = prevCur;
   }
 }
 
-// ==================== ALIMENTAR SERVIDOR (CRUD - POST / PUT / DELETE) ====================
+// ==================== VALIDACIONES E INTEGRIDAD RELACIONAL ====================
+
+function normalizeKey(value) {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email || '').trim());
+}
+
+function parseReferenceId(rawId) {
+  const trimmed = String(rawId ?? '').trim();
+  if (!trimmed) return null;
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
+}
+
+function validateAprendizData(data, currentId = '') {
+  if (!data.documento || !data.nombres || !data.apellidos || !data.correo) {
+    return 'Completa todos los campos obligatorios del aprendiz.';
+  }
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento)) {
+    return 'El documento debe tener entre 4 y 20 caracteres alfanuméricos.';
+  }
+  if (!isValidEmail(data.correo)) {
+    return 'Ingresa un correo electrónico válido.';
+  }
+  const duplicate = state.aprendices.find(
+    a => normalizeKey(a.documento) === normalizeKey(data.documento) && String(a.id) !== String(currentId)
+  );
+  if (duplicate) {
+    return `Documento duplicado: ya existe el aprendiz ${duplicate.nombres} ${duplicate.apellidos} con documento ${data.documento}.`;
+  }
+  return null;
+}
+
+function validateProgramaData(data, currentId = '') {
+  if (!data.nombre || !data.codigo || !data.nivel) {
+    return 'Nombre, código y nivel son obligatorios para el programa.';
+  }
+  if (Number.isNaN(data.duracion) || data.duracion < 1) {
+    return 'La duración del programa debe ser mayor o igual a 1 mes.';
+  }
+  const duplicate = state.programas.find(
+    p => normalizeKey(p.codigo) === normalizeKey(data.codigo) && String(p.id) !== String(currentId)
+  );
+  if (duplicate) {
+    return `Código duplicado: ya existe un programa con el código ${data.codigo}.`;
+  }
+  return null;
+}
+
+function validateCursoData(data, currentId = '') {
+  if (!data.nombre) {
+    return 'El nombre del curso es obligatorio.';
+  }
+  if (Number.isNaN(data.horas) || data.horas < 1) {
+    return 'La intensidad horaria del curso debe ser mayor a 0.';
+  }
+  const duplicate = state.cursos.find(
+    c => normalizeKey(c.nombre) === normalizeKey(data.nombre) && String(c.id) !== String(currentId)
+  );
+  if (duplicate) {
+    return `Ya existe un curso registrado con el nombre "${data.nombre}".`;
+  }
+  if (data.instructorId !== null && data.instructorId !== '') {
+    const instructor = state.instructores.find(i => String(i.id) === String(data.instructorId));
+    if (!instructor) {
+      return 'El instructor seleccionado no existe en el sistema.';
+    }
+    if (instructor.estado === false) {
+      return `El instructor ${instructor.nombres} ${instructor.apellidos} está inactivo.`;
+    }
+  }
+  return null;
+}
+
+function validateInstructorData(data, currentId = '') {
+  if (!data.documento || !data.nombres || !data.apellidos || !data.correo || !data.especialidad) {
+    return 'Completa todos los campos obligatorios del instructor.';
+  }
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento)) {
+    return 'El documento del instructor debe tener entre 4 y 20 caracteres alfanuméricos.';
+  }
+  if (!isValidEmail(data.correo)) {
+    return 'Ingresa un correo electrónico válido para el instructor.';
+  }
+  const duplicate = state.instructores.find(
+    i => normalizeKey(i.documento) === normalizeKey(data.documento) && String(i.id) !== String(currentId)
+  );
+  if (duplicate) {
+    return `Documento duplicado: ya existe un instructor con documento ${data.documento}.`;
+  }
+  return null;
+}
+
+function validateMatriculaData(data) {
+  if (!data.aprendizId || !data.cursoId) {
+    return 'Debes seleccionar un aprendiz y un curso válidos.';
+  }
+  const aprendiz = state.aprendices.find(a => String(a.id) === String(data.aprendizId));
+  if (!aprendiz) {
+    return 'Integridad referencial: el aprendiz seleccionado no existe.';
+  }
+  if (aprendiz.estado !== 'Activo') {
+    return `No se puede matricular a ${aprendiz.nombres} ${aprendiz.apellidos} porque su estado es ${aprendiz.estado}.`;
+  }
+
+  const curso = state.cursos.find(c => String(c.id) === String(data.cursoId));
+  if (!curso) {
+    return 'Integridad referencial: el curso seleccionado no existe.';
+  }
+  if (curso.estado === 'Cerrado') {
+    return `No se puede matricular en "${curso.nombre}" porque el curso está Cerrado.`;
+  }
+
+  const duplicate = state.matriculas.find(
+    m =>
+      String(m.aprendizId) === String(data.aprendizId) &&
+      String(m.cursoId) === String(data.cursoId) &&
+      m.estado !== 'Retirado'
+  );
+  if (duplicate) {
+    return `El aprendiz ya tiene una matrícula vigente (${duplicate.estado}) en "${curso.nombre}".`;
+  }
+
+  if (!data.fechaMatricula) {
+    return 'La fecha de matrícula es obligatoria.';
+  }
+  return null;
+}
+
+function validateCalificacionData(data) {
+  const matricula = state.matriculas.find(m => String(m.id) === String(data.matriculaId));
+  if (!matricula) {
+    return 'Integridad referencial: la matrícula asociada no existe.';
+  }
+  if (matricula.estado === 'Retirado') {
+    return 'No se pueden registrar calificaciones sobre una matrícula en estado Retirado.';
+  }
+  if (Number.isNaN(data.nota) || data.nota < 0 || data.nota > 5) {
+    return 'La nota debe estar entre 0.0 y 5.0.';
+  }
+  if (!data.fecha) {
+    return 'La fecha de la calificación es obligatoria.';
+  }
+  return null;
+}
+
+function checkReferentialIntegrityBeforeDelete(resource, id) {
+  const targetId = String(id);
+  if (resource === 'aprendices') {
+    const deps = state.matriculas.filter(m => String(m.aprendizId) === targetId);
+    if (deps.length > 0) {
+      return `Integridad referencial: el aprendiz tiene ${deps.length} matrícula(s) asociada(s). Elimínalas primero.`;
+    }
+  } else if (resource === 'instructores') {
+    const deps = state.cursos.filter(c => String(c.instructorId) === targetId);
+    if (deps.length > 0) {
+      return `Integridad referencial: el instructor está asignado a ${deps.length} curso(s). Reasígnalos primero.`;
+    }
+  } else if (resource === 'cursos') {
+    const deps = state.matriculas.filter(m => String(m.cursoId) === targetId);
+    if (deps.length > 0) {
+      return `Integridad referencial: el curso tiene ${deps.length} matrícula(s) asociada(s). Elimínalas primero.`;
+    }
+  } else if (resource === 'matriculas') {
+    const deps = state.calificaciones.filter(q => String(q.matriculaId) === targetId);
+    if (deps.length > 0) {
+      return `Integridad referencial: la matrícula tiene ${deps.length} calificación(es) registrada(s). Elimínalas primero.`;
+    }
+  }
+  return null;
+}
+
+// ==================== ALIMENTAR SERVIDOR (CRUD - POST / PUT / PATCH / DELETE) ====================
 
 // Guardar Aprendiz (POST o PUT)
 async function saveAprendiz(e) {
@@ -438,18 +642,46 @@ async function saveAprendiz(e) {
     estado: document.getElementById('aprendizEstado').value
   };
 
+  const validationError = validateAprendizData(data, id);
+  if (validationError) {
+    showToast(validationError, 'error');
+    if (validationError.toLowerCase().includes('documento')) {
+      document.getElementById('aprendizDoc')?.focus();
+    }
+    return;
+  }
+
   try {
     if (id) {
-      await apiRequest(`/aprendices/${id}`, 'PUT', data);
-      showToast('Aprendiz actualizado con éxito', 'success');
+      const res = await ApiService.updateRecord('aprendices', id, data);
+      notifyHttpSuccess(res, 'Aprendiz actualizado en db.json');
     } else {
-      await apiRequest('/aprendices', 'POST', data);
-      showToast('Aprendiz guardado en el servidor JSON', 'success');
+      const res = await ApiService.createRecord('aprendices', data);
+      notifyHttpSuccess(res, 'Aprendiz registrado en db.json');
     }
     closeModal('modalAprendiz');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error al guardar: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al guardar aprendiz');
+  }
+}
+
+// Alternar estado Activo / Inactivo de un aprendiz mediante PATCH
+async function toggleAprendizEstado(id) {
+  const aprendiz = state.aprendices.find(a => String(a.id) === String(id));
+  if (!aprendiz) {
+    showToast('No se encontró el aprendiz seleccionado en memoria', 'error');
+    return;
+  }
+
+  const nextEstado = aprendiz.estado === 'Activo' ? 'Inactivo' : 'Activo';
+
+  try {
+    const res = await ApiService.patchRecord('aprendices', id, { estado: nextEstado });
+    notifyHttpSuccess(res, `${aprendiz.nombres} ${aprendiz.apellidos} ahora está ${nextEstado}`);
+    await fetchAllData();
+  } catch (err) {
+    notifyHttpError(err, 'Error al actualizar estado del aprendiz');
   }
 }
 
@@ -483,18 +715,24 @@ async function savePrograma(e) {
     estado: document.getElementById('programaEstado').value === 'true'
   };
 
+  const validationError = validateProgramaData(data, id);
+  if (validationError) {
+    showToast(validationError, 'error');
+    return;
+  }
+
   try {
     if (id) {
-      await apiRequest(`/programas/${id}`, 'PUT', data);
-      showToast('Programa actualizado con éxito', 'success');
+      const res = await ApiService.updateRecord('programas', id, data);
+      notifyHttpSuccess(res, 'Programa actualizado en db.json');
     } else {
-      await apiRequest('/programas', 'POST', data);
-      showToast('Programa registrado en el JSON', 'success');
+      const res = await ApiService.createRecord('programas', data);
+      notifyHttpSuccess(res, 'Programa registrado en db.json');
     }
     closeModal('modalPrograma');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al guardar programa');
   }
 }
 
@@ -522,22 +760,28 @@ async function saveCurso(e) {
     nombre: document.getElementById('cursoNombre').value.trim(),
     descripcion: document.getElementById('cursoDesc').value.trim(),
     horas: parseInt(document.getElementById('cursoHoras').value, 10) || 0,
-    instructorId: rawInstructorId ? (isNaN(rawInstructorId) ? rawInstructorId : Number(rawInstructorId)) : null,
+    instructorId: parseReferenceId(rawInstructorId),
     estado: document.getElementById('cursoEstado').value
   };
 
+  const validationError = validateCursoData(data, id);
+  if (validationError) {
+    showToast(validationError, 'error');
+    return;
+  }
+
   try {
     if (id) {
-      await apiRequest(`/cursos/${id}`, 'PUT', data);
-      showToast('Curso modificado correctamente', 'success');
+      const res = await ApiService.updateRecord('cursos', id, data);
+      notifyHttpSuccess(res, 'Curso modificado en db.json');
     } else {
-      await apiRequest('/cursos', 'POST', data);
-      showToast('Curso añadido al servidor', 'success');
+      const res = await ApiService.createRecord('cursos', data);
+      notifyHttpSuccess(res, 'Curso añadido a db.json');
     }
     closeModal('modalCurso');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al guardar curso');
   }
 }
 
@@ -560,27 +804,34 @@ function editCurso(id) {
 async function saveInstructor(e) {
   e.preventDefault();
   const id = document.getElementById('instructorId').value;
+  const existing = id ? state.instructores.find(i => String(i.id) === String(id)) : null;
   const data = {
     documento: document.getElementById('instDoc').value.trim(),
     nombres: document.getElementById('instNombres').value.trim(),
     apellidos: document.getElementById('instApellidos').value.trim(),
     correo: document.getElementById('instCorreo').value.trim(),
     especialidad: document.getElementById('instEspecialidad').value.trim(),
-    estado: true
+    estado: existing ? existing.estado !== false : true
   };
+
+  const validationError = validateInstructorData(data, id);
+  if (validationError) {
+    showToast(validationError, 'error');
+    return;
+  }
 
   try {
     if (id) {
-      await apiRequest(`/instructores/${id}`, 'PUT', data);
-      showToast('Instructor modificado', 'success');
+      const res = await ApiService.updateRecord('instructores', id, data);
+      notifyHttpSuccess(res, 'Instructor modificado en db.json');
     } else {
-      await apiRequest('/instructores', 'POST', data);
-      showToast('Instructor registrado exitosamente', 'success');
+      const res = await ApiService.createRecord('instructores', data);
+      notifyHttpSuccess(res, 'Instructor registrado en db.json');
     }
     closeModal('modalInstructor');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al guardar instructor');
   }
 }
 
@@ -605,19 +856,25 @@ async function saveMatricula(e) {
   const rawApId = document.getElementById('matAprendizId').value;
   const rawCurId = document.getElementById('matCursoId').value;
   const data = {
-    aprendizId: isNaN(rawApId) ? rawApId : Number(rawApId),
-    cursoId: isNaN(rawCurId) ? rawCurId : Number(rawCurId),
+    aprendizId: parseReferenceId(rawApId),
+    cursoId: parseReferenceId(rawCurId),
     fechaMatricula: document.getElementById('matFecha').value,
     estado: document.getElementById('matEstado').value
   };
 
+  const validationError = validateMatriculaData(data);
+  if (validationError) {
+    showToast(validationError, 'error');
+    return;
+  }
+
   try {
-    await apiRequest('/matriculas', 'POST', data);
-    showToast('Matrícula registrada exitosamente', 'success');
+    const res = await ApiService.createRecord('matriculas', data);
+    notifyHttpSuccess(res, 'Matrícula registrada en db.json');
     closeModal('modalMatricula');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error al matricular: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al matricular');
   }
 }
 
@@ -650,60 +907,81 @@ async function saveCalificacion(e) {
   const rawMatId = document.getElementById('califMatriculaId').value;
   const id = document.getElementById('califId').value;
   const data = {
-    matriculaId: isNaN(rawMatId) ? rawMatId : Number(rawMatId),
+    matriculaId: parseReferenceId(rawMatId),
     nota: parseFloat(document.getElementById('califNota').value),
     observacion: document.getElementById('califObservacion').value.trim(),
     fecha: document.getElementById('califFecha').value
   };
 
+  const validationError = validateCalificacionData(data);
+  if (validationError) {
+    showToast(validationError, 'error');
+    return;
+  }
+
   try {
     if (id) {
-      await apiRequest(`/calificaciones/${id}`, 'PUT', data);
-      showToast('Calificación actualizada', 'success');
+      const res = await ApiService.updateRecord('calificaciones', id, data);
+      notifyHttpSuccess(res, 'Calificación actualizada en db.json');
     } else {
-      await apiRequest('/calificaciones', 'POST', data);
-      showToast('Calificación registrada', 'success');
+      const res = await ApiService.createRecord('calificaciones', data);
+      notifyHttpSuccess(res, 'Calificación registrada en db.json');
     }
     closeModal('modalCalificacion');
     await fetchAllData();
   } catch (err) {
-    showToast(`Error: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al guardar calificación');
   }
 }
 
-// Eliminar Registro Genérico
+// Eliminar Registro Genérico con validación de integridad referencial
 async function deleteRecord(resource, id) {
+  const integrityError = checkReferentialIntegrityBeforeDelete(resource, id);
+  if (integrityError) {
+    showToast(integrityError, 'warning');
+    return;
+  }
+
   if (!confirm(`¿Estás seguro de eliminar este registro (#${id}) de ${resource}?`)) {
     return;
   }
 
   try {
-    await apiRequest(`/${resource}/${id}`, 'DELETE');
-    showToast(`Registro eliminado del JSON`, 'success');
+    const res = await ApiService.deleteRecord(resource, id);
+    notifyHttpSuccess(res, `Registro #${id} eliminado de ${resource}`);
     await fetchAllData();
   } catch (err) {
-    showToast(`Error al eliminar: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al eliminar registro');
   }
 }
 
-// Helper genérico para peticiones fetch
-async function apiRequest(endpoint, method = 'GET', data = null) {
-  const options = {
-    method,
-    headers: {
-      'Content-Type': 'application/json'
-    }
-  };
-  if (data && method !== 'GET') {
-    options.body = JSON.stringify(data);
-  }
+// Prueba controlada de error 404 Not Found sin bloquear la aplicación
+async function runNotFoundTest() {
+  const endpointInexistente = '/aprendices/id-inexistente-404';
+  const displayEl = document.getElementById('jsonViewerDisplay');
 
-  const res = await fetch(`${API_BASE}${endpoint}`, options);
-  if (!res.ok) {
-    const errorText = await res.text();
-    throw new Error(`Código ${res.status}: ${errorText || res.statusText}`);
+  try {
+    await ApiService.testNotFound(endpointInexistente);
+    showToast('200 OK — El recurso de prueba existía inesperadamente', 'info');
+  } catch (err) {
+    const httpLabel = err.status ? ApiService.formatHttpLabel(err.status, err.statusText) : 'Error de red';
+    showToast(
+      `${httpLabel} — Prueba controlada capturada (${endpointInexistente}). La aplicación sigue operativa.`,
+      err.status === 404 ? 'warning' : 'error'
+    );
+
+    if (displayEl) {
+      const diagnosticPayload = {
+        pruebaControlada: 'Simulación 404 Not Found',
+        endpointConsultado: endpointInexistente,
+        codigoHttp: err.status || 0,
+        estadoHttp: err.statusText || 'Error',
+        respuestaServidor: err.payload || { error: 'Not Found' }
+      };
+      lastViewedData = diagnosticPayload;
+      displayEl.innerHTML = syntaxHighlightJson(diagnosticPayload);
+    }
   }
-  return method === 'DELETE' ? null : await res.json();
 }
 
 // ==================== MODALES & TOASTS ====================
@@ -786,12 +1064,16 @@ function renderCalificaciones() {
       if (cur) cursoNombre = cur.nombre;
     }
 
+    const notaBaja = Number(cal.nota) < 3.0;
     return `
       <tr>
         <td>#${cal.id}</td>
         <td><strong>${escapeHtml(aprendizNombre)}</strong></td>
         <td>${escapeHtml(cursoNombre)}</td>
-        <td><strong style="color: ${cal.nota >= 3.0 ? '#059669' : '#dc2626'}">${cal.nota}</strong></td>
+        <td>
+          <strong style="color: ${notaBaja ? '#dc2626' : '#059669'}">${cal.nota}</strong>
+          <span class="chip ${notaBaja ? 'chip-inactivo' : 'chip-active'}" style="margin-left: 6px;">${notaBaja ? 'Bajo 3.0' : 'Aprobada'}</span>
+        </td>
         <td>${escapeHtml(cal.observacion || '-')}</td>
         <td>${cal.fecha || '-'}</td>
         <td style="text-align: right;">
@@ -823,12 +1105,11 @@ function startClock() {
 
 // Recargar Centro JSON
 function reloadJsonCenter() {
-  showToast('Recargando datos JSON del servidor...', 'info');
-  fetchAllData();
+  fetchAllData({ showHttpToast: true });
 }
 
 // Consultar y mostrar datos en el visor JSON izquierdo
-async function fetchViewerData() {
+async function fetchViewerData(showHttpToast = false) {
   const endpointEl = document.getElementById('viewerEndpoint');
   const filterEl = document.getElementById('viewerFilter');
   const displayEl = document.getElementById('jsonViewerDisplay');
@@ -848,20 +1129,23 @@ async function fetchViewerData() {
         matriculas: state.matriculas,
         calificaciones: state.calificaciones
       };
-    } else {
-      let url = `${API_BASE}/${endpoint}`;
-      if (filter) {
-        url += filter.startsWith('?') ? filter : `?${filter}`;
+      if (showHttpToast && state.serverOnline) {
+        showToast('200 OK — Vista completa de db.json actualizada', 'success');
       }
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
-      data = await res.json();
+    } else {
+      const result = await ApiService.getCollection(endpoint, filter);
+      data = result.data;
+      if (showHttpToast) {
+        notifyHttpSuccess(result, `Consulta a /${endpoint} completada`);
+      }
     }
 
     lastViewedData = data;
     displayEl.innerHTML = syntaxHighlightJson(data);
   } catch (err) {
-    displayEl.textContent = `// Error al consultar JSON: ${err.message}`;
+    const httpLabel = err.status ? ApiService.formatHttpLabel(err.status, err.statusText) : 'Error';
+    displayEl.textContent = `// ${httpLabel} al consultar /${endpoint}: ${err.message}`;
+    notifyHttpError(err, `Error al consultar /${endpoint}`);
   }
 }
 
@@ -906,7 +1190,7 @@ function copyViewerJson() {
 function downloadViewerJson() {
   if (!lastViewedData) return;
   const endpoint = document.getElementById('viewerEndpoint').value;
-  const filename = endpoint === 'all' ? 'message.json' : `${endpoint}.json`;
+  const filename = endpoint === 'all' ? 'db.json' : `${endpoint}.json`;
   triggerDownload(lastViewedData, filename);
 }
 
@@ -920,7 +1204,7 @@ function downloadCurrentJson() {
     matriculas: state.matriculas,
     calificaciones: state.calificaciones
   };
-  triggerDownload(fullData, 'message.json');
+  triggerDownload(fullData, 'db.json');
 }
 
 function triggerDownload(data, filename) {
@@ -1079,6 +1363,16 @@ function initDefaultEditorTemplate() {
   }
 }
 
+function validateFeedItem(collection, item) {
+  if (collection === 'aprendices') return validateAprendizData(item);
+  if (collection === 'programas') return validateProgramaData(item);
+  if (collection === 'cursos') return validateCursoData(item);
+  if (collection === 'instructores') return validateInstructorData(item);
+  if (collection === 'matriculas') return validateMatriculaData(item);
+  if (collection === 'calificaciones') return validateCalificacionData(item);
+  return null;
+}
+
 // Enviar / Alimentar el servidor con el JSON del editor
 async function submitFeedJson() {
   const editor = document.getElementById('jsonEditor');
@@ -1096,46 +1390,42 @@ async function submitFeedJson() {
   }
 
   const target = document.getElementById('feedTarget').value;
-  let itemsCount = 0;
+  const operations = [];
 
-  showToast('Alimentando servidor con datos JSON...', 'info');
-
-  try {
-    if (target === 'root') {
-      // Objeto raíz: ej: { "aprendices": [...], "cursos": [...] }
-      for (const [key, items] of Object.entries(parsed)) {
-        if (Array.isArray(items)) {
-          for (const item of items) {
-            await apiRequest(`/${key}`, 'POST', item);
-            itemsCount++;
-          }
-        } else if (typeof items === 'object' && items !== null) {
-          await apiRequest(`/${key}`, 'POST', items);
-          itemsCount++;
-        }
-      }
-    } else {
-      // Endpoint específico
-      if (Array.isArray(parsed)) {
-        for (const item of parsed) {
-          await apiRequest(`/${target}`, 'POST', item);
-          itemsCount++;
-        }
-      } else if (parsed[target] && Array.isArray(parsed[target])) {
-        for (const item of parsed[target]) {
-          await apiRequest(`/${target}`, 'POST', item);
-          itemsCount++;
-        }
-      } else {
-        await apiRequest(`/${target}`, 'POST', parsed);
-        itemsCount++;
+  if (target === 'root') {
+    for (const [key, items] of Object.entries(parsed)) {
+      if (Array.isArray(items)) {
+        for (const item of items) operations.push({ collection: key, item });
+      } else if (typeof items === 'object' && items !== null) {
+        operations.push({ collection: key, item: items });
       }
     }
+  } else if (Array.isArray(parsed)) {
+    for (const item of parsed) operations.push({ collection: target, item });
+  } else if (parsed[target] && Array.isArray(parsed[target])) {
+    for (const item of parsed[target]) operations.push({ collection: target, item });
+  } else {
+    operations.push({ collection: target, item: parsed });
+  }
 
-    showToast(`¡Éxito! Se alimentaron ${itemsCount} registros a message.json`, 'success');
+  for (const op of operations) {
+    const validationError = validateFeedItem(op.collection, op.item);
+    if (validationError) {
+      showToast(`Validación (${op.collection}): ${validationError}`, 'error');
+      return;
+    }
+  }
+
+  try {
+    let lastResult = null;
+    for (const op of operations) {
+      lastResult = await ApiService.createRecord(op.collection, op.item);
+    }
+
+    notifyHttpSuccess(lastResult, `Se alimentaron ${operations.length} registro(s) a db.json`);
     await fetchAllData();
   } catch (err) {
-    showToast(`Error al alimentar servidor: ${err.message}`, 'error');
+    notifyHttpError(err, 'Error al alimentar servidor');
   }
 }
 

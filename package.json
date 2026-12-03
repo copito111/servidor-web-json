@@ -4,8 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "json-server message.json --static ./public -p 3000",
-    "dev": "json-server message.json --static ./public -p 3000"
+    "start": "json-server db.json --static ./public -p 3000",
+    "dev": "json-server db.json --static ./public -p 3000"
   },
   "keywords": [],
   "type": "commonjs",

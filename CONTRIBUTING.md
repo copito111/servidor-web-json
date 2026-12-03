@@ -133,6 +133,7 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
 3. **Actualizar `CHANGELOG.md`:** documentar los cambios agregados o intercambiados entre ramas.
 4. **Crear el Pull Request en GitHub (`copito111/servidor-web-json`):**
    - **Título del PR:** debe usar el formato `tipo(alcance): descripción corta` (por ejemplo, `release(qa): promover cambios de develop a qa` o `feat(aprendices): agregar búsqueda por estado`).
+   - **Contenido obligatorio del PR:** la descripción del PR debe contener **únicamente** las secciones `## Descripción del cambio` (con los puntos divididos en viñetas `- `) y `## Commits incluidos` (ver plantilla en `4.2`).
    - **Base ← Compare:**
      - Desarrollo: `develop` ← `feat/...` (o `develop` ← `qa` únicamente tras validar `qa` en entorno aislado)
      - Pruebas: `qa` ← `develop`
@@ -146,24 +147,15 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
 
 ### 4.2. Plantilla de descripción para Pull Requests
 
+Todos los Pull Requests deben utilizar **únicamente** estas dos secciones, con la descripción dividida en viñetas (`- `) y sin añadir secciones adicionales ni coautores:
+
 ```markdown
 ## Descripción del cambio
-- Resumen claro de lo que se implementa, corrige o promueve.
+- Primer cambio implementado, corregido o promovido.
+- Segundo cambio o ajuste relevante (dividir cada punto con `- `).
 
-## Flujo de ramas
-- Rama origen: `<feat/... | develop | qa>`
-- Rama destino: `<develop | qa | main>`
-
-## Cambios registrados en CHANGELOG.md
-- [ ] Entrada actualizada en `[Unreleased]` o versión `[X.Y.Z]`
-- [ ] Fila registrada en la tabla de intercambio entre ramas (`CHANGELOG.md`)
-
-## Verificación de autoría y pruebas (`copito111`)
-- [ ] Todos los commits siguen `tipo(alcance): descripción corta` (`docs/COMMITS.md`)
-- [ ] Sin coautores (`Co-Authored-By` ausente en commits y descripción del merge)
-- [ ] Commits verificados localmente y en GitHub bajo la cuenta `copito111`
-- [ ] Aplicación probada en `http://localhost:3000/` con `npm start`
-- [ ] Si involucra la rama `qa` (antes de pasar a `develop` o promover a `main`): aplicativo validado **siempre en entorno aislado** (instalación limpia, puerto/datos aislados y pruebas CRUD completas)
+## Commits incluidos
+- `<hash>` `tipo(alcance): descripción corta`
 ```
 
 ---

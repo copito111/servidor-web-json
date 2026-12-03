@@ -68,7 +68,7 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 - **📊 Dashboard en Tiempo Real:** Métricas automáticas de aprendices, instructores, cursos y programas.
 - **🧩 Arquitectura Desacoplada (`api.js` + `app.js`):** Todas las peticiones `fetch` se concentran en `public/api.js` (`ApiService`), manteniendo `public/app.js` enfocado exclusivamente en la interfaz, validaciones e integridad referencial.
 - **📥 Recepción de Datos (`GET`):** Consulta dinámica de colecciones, filtros por estado y buscador en tiempo real.
-- **📝 Alimentación del Servidor (`POST` / `PUT` / Centro JSON):** Formularios con validación instantánea campo por campo en tiempo real (`input`, `paste`, `change`) e importador masivo con reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`), rechazo de campos desconocidos, tipos incorrectos, fechas futuras/incoherentes y valores de solo símbolos, prevención de documentos/códigos/calificaciones duplicadas, remapeo de IDs entre registros nuevos y rollback automático ante fallos parciales sobre `db.json`.
+- **📝 Alimentación del Servidor (`POST` / `PUT` / Centro JSON):** Formularios con validación instantánea campo por campo en tiempo real (`input`, `paste`, `change`) e importador masivo con reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`): documentos numéricos de `3` a `11` dígitos, teléfonos numéricos de `7` a `15` dígitos y códigos de programa numéricos de `2` a `20` dígitos preservando ceros iniciales, rechazo de campos desconocidos, tipos incorrectos, fechas futuras/incoherentes y valores de solo símbolos, prevención de duplicados, remapeo de IDs entre registros nuevos y rollback automático ante fallos parciales sobre `db.json`.
 - **🔄 Cambio Rápido de Estado (`PATCH`):** Botón por fila en Aprendices para alternar entre `Activo` e `Inactivo` mediante `PATCH /aprendices/:id`.
 - **🗑️ Eliminación Segura (`DELETE`):** Confirmación previa y protección de integridad referencial antes de eliminar registros en `db.json`.
 - **🔔 Notificaciones con Códigos HTTP Reales:** Alertas visuales según el código devuelto por el servidor (`200 OK`, `201 Created`, `404 Not Found`, etc.).
@@ -182,6 +182,18 @@ PASS 5 (Matriculas): instant field validation & persistence (id=iLvcZGS7KwM)
 PASS 6 (Calificaciones): instant validation, persistence (id=B1qinAo5yow) & duplicate block (Form + Centro JSON)
 PASS 7 (Integridad y Persistencia): Parent deletes blocked, reverse deletes 200 OK & isolated db.json restored
 ```
+
+Validación estricta solo numérica con preservación de ceros iniciales y auditoría de compatibilidad de `db.json` (entorno aislado, `puerto 3106`):
+
+```text
+PASS 2 (Aprendiz numeric + leading zeros): id=5LqCUjZE_mY, doc="007", tel="03001234567"
+PASS 3 (Instructor numeric + leading zeros): id=LP_C93MM-a4, doc="00123456789"
+PASS 4 (Programa numeric code + leading zeros): id=jdvmhixHeGk, codigo="000228106"
+PASS 5 (Centro JSON leading zeros + rejections): prog="01", inst="099", ap="008811", tel="00573001234"
+PASS 6: Cleanup complete & original db.json untouched
+```
+
+- **Compatibilidad de registros existentes (`db.json` sin modificaciones automáticas):** `aprendices` (3/3), `instructores` (2/2), `cursos` (3/3), `calificaciones` (3/3) y matrículas vigentes (`1`–`3`) cumplen las reglas vigentes; los programas iniciales `"ADSO"` y `"DSI"` conservan su código heredado sin alteración automática en `db.json` (se solicita código numérico al editarlos) y la matrícula `#4` permanece como registro histórico `Retirado` sobre un aprendiz `Inactivo`.
 
 ### 5. Capturas reales del aplicativo en navegador y terminal del servidor
 

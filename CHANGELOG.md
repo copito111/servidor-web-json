@@ -11,12 +11,16 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 ## [Unreleased]
 
 ### Corregido (`fix`)
+- `fix(centro-json):` orden topológico de importación (`IMPORT_ORDER`) y remapeo dinámico de identificadores (`idMap`, `remapOperationForeignKeys`) para preservar relaciones válidas entre registros nuevos creados dentro de un mismo lote.
 - `fix(validacion):` sincronización obligatoria con el servidor (`syncStateFromServer`) antes de validar formularios o importaciones masivas, evitando documentos duplicados con datos desactualizados o dentro del mismo lote JSON.
 
 ### Agregado (`feat`)
+- `feat(centro-json):` mecanismo de recuperación ante fallos parciales mediante rollback compensatorio en orden inverso (`rollbackCreatedRecords`) y reporte diagnóstico (`ROLLED_BACK` / `PARTIAL_FAILURE`) en la interfaz.
+- `feat(validacion):` validación estricta de esquema (`COLLECTION_SCHEMAS`, `validateSchemaAndTypes`, `parseStrictInteger`, `parseStrictFloat`) rechazando campos desconocidos, tipos incorrectos, fechas de calendario inválidas y valores fuera de catálogo.
 - `feat(centro-json):` validación estricta de colecciones permitidas, estructura de objetos, campos obligatorios, rangos e integridad de relaciones al importar registros desde el Centro JSON (`buildImportOperations`, `validateImportBatch`).
 
 ### Mantenimiento y Documentación (`chore` / `docs`)
+- `docs(readme):` incorporación de capturas reales del aplicativo en el navegador (`docs/images/app-navegador.png`, `app-aprendices-patch.png`, `app-prueba-404.png`) y de la terminal del servidor (`docs/images/servidor-terminal.png`), junto con las evidencias de pruebas de remapeo, rollback y validación de tipos.
 - `docs(readme):` inclusión explícita del método `PATCH` en [`README.md`](README.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`docs/COMMITS.md`](docs/COMMITS.md), junto con evidencias reales de ejecución, logs del servidor y persistencia en [`db.json`](db.json).
 - `chore(release):` sincronización de `"version": "1.1.0"` en [`package.json`](package.json) y registro oficial en `CHANGELOG.md` de los intercambios `PR #3`, `PR #4`, `PR #5`, `PR #6` y el release [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0).
 

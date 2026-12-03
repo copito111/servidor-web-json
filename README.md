@@ -68,7 +68,7 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 - **📊 Dashboard en Tiempo Real:** Métricas automáticas de aprendices, instructores, cursos y programas.
 - **🧩 Arquitectura Desacoplada (`api.js` + `app.js`):** Todas las peticiones `fetch` se concentran en `public/api.js` (`ApiService`), manteniendo `public/app.js` enfocado exclusivamente en la interfaz, validaciones e integridad referencial.
 - **📥 Recepción de Datos (`GET`):** Consulta dinámica de colecciones, filtros por estado y buscador en tiempo real.
-- **📝 Alimentación del Servidor (`POST` / `PUT`):** Formularios con validación de campos, prevención de documentos o códigos duplicados e integridad entre colecciones directamente sobre `db.json`.
+- **📝 Alimentación del Servidor (`POST` / `PUT` / Centro JSON):** Formularios e importador masivo con validación estricta de esquema (rechazo de campos desconocidos y tipos incorrectos), prevención de documentos o códigos duplicados, remapeo de IDs entre registros nuevos relacionados y rollback automático ante fallos parciales sobre `db.json`.
 - **🔄 Cambio Rápido de Estado (`PATCH`):** Botón por fila en Aprendices para alternar entre `Activo` e `Inactivo` mediante `PATCH /aprendices/:id`.
 - **🗑️ Eliminación Segura (`DELETE`):** Confirmación previa y protección de integridad referencial antes de eliminar registros en `db.json`.
 - **🔔 Notificaciones con Códigos HTTP Reales:** Alertas visuales según el código devuelto por el servidor (`200 OK`, `201 Created`, `404 Not Found`, etc.).
@@ -87,7 +87,8 @@ servidor-web-json/
 ├── CONTRIBUTING.md     # Flujo de ramas (develop, qa, main), Pull Requests y validación aislada
 ├── db.json             # Base de datos JSON persistente
 ├── docs/
-│   └── COMMITS.md      # Estándar de commits Conventional Commits y verificación
+│   ├── COMMITS.md      # Estándar de commits Conventional Commits y verificación
+│   └── images/         # Capturas reales de ejecución simultánea (navegador y terminal)
 ├── package.json        # Configuración de scripts (json-server db.json) y dependencias
 ├── public/             # Frontend servido en http://localhost:3000/
 │   ├── index.html      # Interfaz de usuario, modales y formularios
@@ -157,4 +158,27 @@ Ejecución verificada en la rama `develop` contra el servidor en `http://localho
 ```
 
 - **Validación en tiempo real contra servidor:** antes de registrar o importar, el cliente consulta los datos vigentes en `db.json` (`syncStateFromServer()`) y valida el lote completo en memoria (`validateImportBatch()`), evitando duplicidades incluso cuando se envían múltiples registros en una misma importación masiva.
+- **Integridad de IDs, esquema estricto y rollback:** en importaciones `root`, las colecciones se procesan en orden topológico (`IMPORT_ORDER`), se rechazan campos desconocidos o tipos incorrectos (`COLLECTION_SCHEMAS`), se remapean las claves foráneas hacia los IDs reales generados por `json-server` (`remapOperationForeignKeys`) y ante un fallo a mitad de lote se ejecuta un rollback compensatorio automático (`rollbackCreatedRecords`).
 - **Persistencia confirmada:** cada `POST`, `PATCH` y `DELETE` se verificó directamente leyendo el archivo `db.json` en disco tras la respuesta HTTP del servidor.
+
+### 3. Pruebas de remapeo de IDs, rollback ante fallos parciales y validación de esquema
+
+```text
+PASS 1: Unknown fields, wrong types, invalid calendar date & enum rejected cleanly
+PASS 2: Out-of-order root batch created & remapped IDs cleanly (inst=s3lmLrXzISc, ap=OAfg6VoJq7I, cur=obNM0kgpup4, mat=9ar0hCcZQ7U, cal=rVrPgcnLVtI)
+PASS 3: Mid-batch partial failure triggered automatic rollback (2/2 reverted, db.json 100% clean)
+```
+
+### 4. Capturas reales del aplicativo en navegador y terminal del servidor
+
+#### Terminal del servidor (`npm start` con `db.json` en puerto `3000` y peticiones en vivo)
+![Terminal del servidor JSON Server funcionando](docs/images/servidor-terminal.png)
+
+#### Aplicativo web en Microsoft Edge (`http://localhost:3000/` — Centro JSON y notificaciones `200 OK`)
+![Aplicativo web Centro JSON en navegador](docs/images/app-navegador.png)
+
+#### Gestión de Aprendices con cambio de estado `PATCH` (`200 OK`)
+![Gestión de Aprendices y PATCH en navegador](docs/images/app-aprendices-patch.png)
+
+#### Prueba controlada de error `404 Not Found` en el navegador
+![Prueba controlada 404 Not Found en navegador](docs/images/app-prueba-404.png)

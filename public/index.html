@@ -552,7 +552,7 @@
         <h3 id="modalAprendizTitle">Registrar Nuevo Aprendiz</h3>
         <button class="modal-close" onclick="closeModal('modalAprendiz')">&times;</button>
       </div>
-      <form id="formAprendiz" onsubmit="saveAprendiz(event)">
+      <form id="formAprendiz" onsubmit="saveAprendiz(event)" novalidate>
         <input type="hidden" id="aprendizId">
         <div class="form-row">
           <div class="form-group">
@@ -612,7 +612,7 @@
         <h3 id="modalProgramaTitle">Nuevo Programa</h3>
         <button class="modal-close" onclick="closeModal('modalPrograma')">&times;</button>
       </div>
-      <form id="formPrograma" onsubmit="savePrograma(event)">
+      <form id="formPrograma" onsubmit="savePrograma(event)" novalidate>
         <input type="hidden" id="programaId">
         <div class="form-group">
           <label for="programaNombre">Nombre del Programa *</label>
@@ -661,7 +661,7 @@
         <h3 id="modalCursoTitle">Nuevo Curso</h3>
         <button class="modal-close" onclick="closeModal('modalCurso')">&times;</button>
       </div>
-      <form id="formCurso" onsubmit="saveCurso(event)">
+      <form id="formCurso" onsubmit="saveCurso(event)" novalidate>
         <input type="hidden" id="cursoId">
         <div class="form-group">
           <label for="cursoNombre">Nombre del Curso *</label>
@@ -706,7 +706,7 @@
         <h3 id="modalInstructorTitle">Nuevo Instructor</h3>
         <button class="modal-close" onclick="closeModal('modalInstructor')">&times;</button>
       </div>
-      <form id="formInstructor" onsubmit="saveInstructor(event)">
+      <form id="formInstructor" onsubmit="saveInstructor(event)" novalidate>
         <input type="hidden" id="instructorId">
         <div class="form-row">
           <div class="form-group">
@@ -747,7 +747,7 @@
         <h3>Registrar Matrícula</h3>
         <button class="modal-close" onclick="closeModal('modalMatricula')">&times;</button>
       </div>
-      <form id="formMatricula" onsubmit="saveMatricula(event)">
+      <form id="formMatricula" onsubmit="saveMatricula(event)" novalidate>
         <div class="form-group">
           <label for="matAprendizId">Aprendiz *</label>
           <select id="matAprendizId" required>
@@ -789,7 +789,7 @@
         <h3 id="modalCalifTitle">Asignar Calificación</h3>
         <button class="modal-close" onclick="closeModal('modalCalificacion')">&times;</button>
       </div>
-      <form id="formCalificacion" onsubmit="saveCalificacion(event)">
+      <form id="formCalificacion" onsubmit="saveCalificacion(event)" novalidate>
         <input type="hidden" id="califMatriculaId">
         <input type="hidden" id="califId">
         <p id="califInfoDesc" class="text-muted" style="margin-bottom: 1rem; font-size: 0.9rem;"></p>

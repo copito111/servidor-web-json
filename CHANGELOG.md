@@ -10,6 +10,10 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
+### Cambiado (`refactor` / `fix`)
+- `fix(validacion):` restricción estrictamente numérica para documentos de aprendices e instructores (`3` a `11` dígitos), teléfonos (`7` a `15` dígitos sin espacios ni símbolos) y códigos de programas (`2` a `20` dígitos) manteniendo prevención de duplicados y preservación de ceros iniciales en formularios, edición y Centro JSON.
+- `docs(readme):` registro de pruebas aisladas con ceros iniciales y reporte de compatibilidad sin modificación automática sobre [`db.json`](db.json).
+
 ### Agregado (`feat`)
 - `feat(ui):` validación instantánea en los seis módulos (`setupInstantFieldValidation`, `FORM_CONFIGS`) mostrando y retirando mensajes de error debajo de cada campo en tiempo real (`input`, `paste`, `change`) sin abandonar el campo ni presionar Guardar.
 - `feat(validacion):` reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`, `validateCollectionRecord`) para nombres, apellidos, documentos, teléfonos, ciudades, especialidades y códigos con longitudes, formatos, límites numéricos, rechazo de valores de solo símbolos/incoherentes y bloqueo de fechas futuras o edad menor a 12 años.

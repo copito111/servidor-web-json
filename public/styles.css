@@ -553,6 +553,33 @@ body {
   background: var(--danger-light);
 }
 
+.btn-warning {
+  background: #fff;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.btn-warning:hover {
+  background: #fffbeb;
+}
+
+.btn-success-outline {
+  background: #fff;
+  border-color: #a7f3d0;
+  color: #047857;
+}
+
+.btn-success-outline:hover {
+  background: var(--success-light);
+}
+
+.actions-cell {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .btn-sm {
   padding: 6px 12px;
   font-size: 0.8125rem;
@@ -840,6 +867,7 @@ form {
 }
 
 .toast.success { border-left-color: var(--success); }
+.toast.warning { border-left-color: var(--warning); }
 .toast.error { border-left-color: var(--danger); }
 
 @keyframes slideIn {

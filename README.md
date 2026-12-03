@@ -68,7 +68,7 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 - **📊 Dashboard en Tiempo Real:** Métricas automáticas de aprendices, instructores, cursos y programas.
 - **🧩 Arquitectura Desacoplada (`api.js` + `app.js`):** Todas las peticiones `fetch` se concentran en `public/api.js` (`ApiService`), manteniendo `public/app.js` enfocado exclusivamente en la interfaz, validaciones e integridad referencial.
 - **📥 Recepción de Datos (`GET`):** Consulta dinámica de colecciones, filtros por estado y buscador en tiempo real.
-- **📝 Alimentación del Servidor (`POST` / `PUT` / Centro JSON):** Formularios e importador masivo con validación estricta de esquema (rechazo de campos desconocidos y tipos incorrectos), prevención de documentos o códigos duplicados, remapeo de IDs entre registros nuevos relacionados y rollback automático ante fallos parciales sobre `db.json`.
+- **📝 Alimentación del Servidor (`POST` / `PUT` / Centro JSON):** Formularios con validación instantánea campo por campo en tiempo real (`input`, `paste`, `change`) e importador masivo con reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`), rechazo de campos desconocidos, tipos incorrectos, fechas futuras/incoherentes y valores de solo símbolos, prevención de documentos/códigos/calificaciones duplicadas, remapeo de IDs entre registros nuevos y rollback automático ante fallos parciales sobre `db.json`.
 - **🔄 Cambio Rápido de Estado (`PATCH`):** Botón por fila en Aprendices para alternar entre `Activo` e `Inactivo` mediante `PATCH /aprendices/:id`.
 - **🗑️ Eliminación Segura (`DELETE`):** Confirmación previa y protección de integridad referencial antes de eliminar registros en `db.json`.
 - **🔔 Notificaciones con Códigos HTTP Reales:** Alertas visuales según el código devuelto por el servidor (`200 OK`, `201 Created`, `404 Not Found`, etc.).
@@ -169,7 +169,21 @@ PASS 2: Out-of-order root batch created & remapped IDs cleanly (inst=s3lmLrXzISc
 PASS 3: Mid-batch partial failure triggered automatic rollback (2/2 reverted, db.json 100% clean)
 ```
 
-### 4. Capturas reales del aplicativo en navegador y terminal del servidor
+### 4. Pruebas E2E en navegador y entorno aislado sobre los 6 módulos (validación instantánea e integridad)
+
+Ejecución verificada en entorno aislado (`puerto 3105`) con Microsoft Edge automatizado (`input` / `change`) usando datos ficticios completos en los 6 formularios y Centro JSON:
+
+```text
+PASS 1 (Aprendices): instant field validation & persistence (id=xXxFA9ZVwew)
+PASS 2 (Programas): instant field validation & persistence (id=5JVI_jx9uVU)
+PASS 3 (Instructores): instant field validation & persistence (id=yhxVL0VKQJg)
+PASS 4 (Cursos): instant field validation & persistence (id=VToXe7nkQwQ)
+PASS 5 (Matriculas): instant field validation & persistence (id=iLvcZGS7KwM)
+PASS 6 (Calificaciones): instant validation, persistence (id=B1qinAo5yow) & duplicate block (Form + Centro JSON)
+PASS 7 (Integridad y Persistencia): Parent deletes blocked, reverse deletes 200 OK & isolated db.json restored
+```
+
+### 5. Capturas reales del aplicativo en navegador y terminal del servidor
 
 #### Terminal del servidor (`npm start` con `db.json` en puerto `3000` y peticiones en vivo)
 ![Terminal del servidor JSON Server funcionando](docs/images/servidor-terminal.png)

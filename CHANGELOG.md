@@ -10,14 +10,17 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
-### Corregido (`fix`)
-- `fix(centro-json):` orden topológico de importación (`IMPORT_ORDER`) y remapeo dinámico de identificadores (`idMap`, `remapOperationForeignKeys`) para preservar relaciones válidas entre registros nuevos creados dentro de un mismo lote.
-- `fix(validacion):` sincronización obligatoria con el servidor (`syncStateFromServer`) antes de validar formularios o importaciones masivas, evitando documentos duplicados con datos desactualizados o dentro del mismo lote JSON.
-
 ### Agregado (`feat`)
+- `feat(ui):` validación instantánea en los seis módulos (`setupInstantFieldValidation`, `FORM_CONFIGS`) mostrando y retirando mensajes de error debajo de cada campo en tiempo real (`input`, `paste`, `change`) sin abandonar el campo ni presionar Guardar.
+- `feat(validacion):` reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`, `validateCollectionRecord`) para nombres, apellidos, documentos, teléfonos, ciudades, especialidades y códigos con longitudes, formatos, límites numéricos, rechazo de valores de solo símbolos/incoherentes y bloqueo de fechas futuras o edad menor a 12 años.
 - `feat(centro-json):` mecanismo de recuperación ante fallos parciales mediante rollback compensatorio en orden inverso (`rollbackCreatedRecords`) y reporte diagnóstico (`ROLLED_BACK` / `PARTIAL_FAILURE`) en la interfaz.
 - `feat(validacion):` validación estricta de esquema (`COLLECTION_SCHEMAS`, `validateSchemaAndTypes`, `parseStrictInteger`, `parseStrictFloat`) rechazando campos desconocidos, tipos incorrectos, fechas de calendario inválidas y valores fuera de catálogo.
 - `feat(centro-json):` validación estricta de colecciones permitidas, estructura de objetos, campos obligatorios, rangos e integridad de relaciones al importar registros desde el Centro JSON (`buildImportOperations`, `validateImportBatch`).
+
+### Corregido (`fix`)
+- `fix(calificaciones):` prevención de calificaciones duplicadas por matrícula tanto desde el formulario (`saveCalificacion`) como desde el Centro JSON (`validateCalificacionData`, `validateImportBatch`).
+- `fix(centro-json):` orden topológico de importación (`IMPORT_ORDER`) y remapeo dinámico de identificadores (`idMap`, `remapOperationForeignKeys`) para preservar relaciones válidas entre registros nuevos creados dentro de un mismo lote.
+- `fix(validacion):` sincronización obligatoria con el servidor (`syncStateFromServer`) antes de validar formularios o importaciones masivas, evitando documentos duplicados con datos desactualizados o dentro del mismo lote JSON.
 
 ### Mantenimiento y Documentación (`chore` / `docs`)
 - `docs(readme):` incorporación de capturas reales del aplicativo en el navegador (`docs/images/app-navegador.png`, `app-aprendices-patch.png`, `app-prueba-404.png`) y de la terminal del servidor (`docs/images/servidor-terminal.png`), junto con las evidencias de pruebas de remapeo, rollback y validación de tipos.

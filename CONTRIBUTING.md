@@ -71,7 +71,7 @@ Antes de que la rama `qa` pase o devuelva cambios hacia `develop` (por ejemplo, 
    cd ../servidor-qa-aislado
    ```
 2. **Instalar dependencias desde cero:** ejecutar `npm ci` (o `npm install`) dentro del entorno aislado.
-3. **Aislar datos y puerto:** verificar que `message.json` parte de un estado controlado y arrancar el servidor (`npm start` o `npx json-server message.json --static ./public -p 3100`) en un entorno sin procesos previos en conflicto.
+3. **Aislar datos y puerto:** verificar que `db.json` parte de un estado controlado y arrancar el servidor (`npm start` o `npx json-server db.json --static ./public -p 3100`) en un entorno sin procesos previos en conflicto.
 4. **Ejecutar la batería de validación funcional completa:**
    - Comprobar carga de la interfaz web, diseño responsive y estado del servidor.
    - Probar operaciones CRUD (`GET`, `POST`, `PUT`, `DELETE`) sobre todas las colecciones (`programas`, `aprendices`, `instructores`, `cursos`, `matriculas`, `calificaciones`) y el módulo **Centro JSON**.
@@ -139,7 +139,7 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
      - Pruebas: `qa` ← `develop`
      - Producción: `main` ← `qa`
 5. **Probar antes de aprobar:**
-   - En ramas de desarrollo (`feat/*`, `fix/*` → `develop`), ejecutar `npm start` y verificar que `http://localhost:3000/` carga sin errores en consola ni fallos en los endpoints de `message.json`.
+   - En ramas de desarrollo (`feat/*`, `fix/*` → `develop`), ejecutar `npm start` y verificar que `http://localhost:3000/` carga sin errores en consola ni fallos en los endpoints de `db.json`.
    - En la rama `qa` (antes de pasar cambios a `develop` o promover a `main`), ejecutar **siempre** la validación completa del aplicativo en **entorno aislado** descrita en la sección `2.4`.
 6. **Fusionar (Merge) sin coautores:**
    - Usar **Create a merge commit** (recomendado entre `develop` → `qa` y `qa` → `main` para conservar trazabilidad) o **Squash and merge** (para `feat/*` → `develop`), eliminando cualquier línea `Co-Authored-By:` del mensaje de merge antes de confirmar.

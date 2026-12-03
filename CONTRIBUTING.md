@@ -33,8 +33,8 @@ El repositorio maneja tres ramas permanentes y ramas temporales de trabajo:
 | Rama | Propósito | Estado / Estabilidad | Quién puede recibir cambios |
 | :--- | :--- | :--- | :--- |
 | `main` | Producción y releases oficiales etiquetados (`vX.Y.Z`). | Siempre estable y desplegable. | Únicamente vía Pull Request desde `qa` o `hotfix/*`. |
-| `qa` | Validación funcional, pruebas integrales y control de calidad previo a producción. | Candidata a release (`RC`). | Únicamente vía Pull Request desde `develop` (o retroalimentación de `hotfix/*`). |
-| `develop` | Integración continua de nuevas funcionalidades, mejoras y correcciones. | En desarrollo activo. | Vía Pull Request desde ramas `feat/*`, `fix/*`, `docs/*`, `refactor/*`. |
+| `qa` | Validación funcional, pruebas integrales en **entorno aislado** y control de calidad previo a sincronizar hacia `develop` o promover a `main`. | Candidata a release (`RC`). | Únicamente vía Pull Request desde `develop` (o retroalimentación de `hotfix/*`). |
+| `develop` | Integración continua de nuevas funcionalidades, mejoras y correcciones. | En desarrollo activo. | Vía Pull Request desde ramas `feat/*`, `fix/*`, `docs/*`, `refactor/*`, o sincronización validada desde `qa`. |
 
 ### 2.2. Ramas temporales permitidas
 
@@ -52,15 +52,39 @@ Deben crearse siempre con el prefijo correspondiente al tipo de trabajo:
             │
             ▼  (PR revisado y verificado por copito111)
          develop  ──► [Registrar en CHANGELOG.md: develop]
-            │
-            ▼  (PR de promoción + registro de cambios intercambiados)
-           qa     ──► [Validación integral + registro en CHANGELOG.md: develop → qa]
+            │ ▲
+            │ │  (Sincronización qa → develop SOLO tras validar en entorno aislado)
+            ▼ │
+           qa     ──► [Validación OBLIGATORIA en entorno aislado + CHANGELOG.md]
             │
             ▼  (PR de lanzamiento + tag/release verificado)
           main    ──► [Producción + Release vX.Y.Z + registro en CHANGELOG.md: qa → main]
 ```
 
-### 2.4. Inicialización de `develop` y `qa` (si aún no existen)
+### 2.4. Validación Obligatoria en Entorno Aislado (Rama `qa`)
+
+Antes de que la rama `qa` pase o devuelva cambios hacia `develop` (por ejemplo, ajustes, correcciones de pruebas o sincronización de línea base) —y antes de promover hacia `main`—, el aplicativo debe validarse **siempre en un entorno aislado**, nunca únicamente sobre el directorio de trabajo habitual:
+
+1. **Crear un entorno aislado limpio:** usar un `git worktree` independiente, un clon limpio de `qa` o un contenedor/carpeta temporal dedicada sin `node_modules` ni datos previos contaminados.
+   ```bash
+   git worktree add ../servidor-qa-aislado qa
+   cd ../servidor-qa-aislado
+   ```
+2. **Instalar dependencias desde cero:** ejecutar `npm ci` (o `npm install`) dentro del entorno aislado.
+3. **Aislar datos y puerto:** verificar que `message.json` parte de un estado controlado y arrancar el servidor (`npm start` o `npx json-server message.json --static ./public -p 3100`) en un entorno sin procesos previos en conflicto.
+4. **Ejecutar la batería de validación funcional completa:**
+   - Comprobar carga de la interfaz web, diseño responsive y estado del servidor.
+   - Probar operaciones CRUD (`GET`, `POST`, `PUT`, `DELETE`) sobre todas las colecciones (`programas`, `aprendices`, `instructores`, `cursos`, `matriculas`, `calificaciones`) y el módulo **Centro JSON**.
+   - Verificar ausencia de errores en la consola del navegador y en la salida del servidor.
+5. **Limpiar el entorno aislado tras concluir:**
+   ```bash
+   cd ../servidor-web-json
+   git worktree remove ../servidor-qa-aislado
+   ```
+
+> **Regla de bloqueo:** Si la validación en entorno aislado falla o no se ha ejecutado en `qa`, queda prohibido pasar cambios de `qa` a `develop` o de `qa` a `main`.
+
+### 2.5. Inicialización de `develop` y `qa` (si aún no existen)
 
 Si en el entorno local o remoto solo existe `main`, crea y sincroniza las ramas base desde `main` con la cuenta `copito111`:
 
@@ -88,12 +112,15 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
 2. **De `develop` hacia `qa`:**
    - El Pull Request debe listar los commits/PRs incluidos desde el último corte a `qa`.
    - Actualizar la tabla **"Registro de Cambios Intercambiados por Rama"** en `CHANGELOG.md` con la fila `develop` → `qa`, fecha, resumen, número de PR y verificación de `copito111`.
-3. **De `qa` hacia `main`:**
-   - Solo se promueve cuando todas las pruebas en `qa` pasan sin errores.
+3. **Validación en `qa` y paso hacia `develop` (`qa` → `develop`):**
+   - Antes de pasar o sincronizar cualquier cambio desde `qa` hacia `develop`, debe haberse ejecutado y aprobado **siempre** la validación del aplicativo en entorno aislado (sección `2.4`).
+   - Registrar en `CHANGELOG.md` el intercambio `qa` → `develop` indicando el resultado de la validación en entorno aislado.
+4. **De `qa` hacia `main`:**
+   - Solo se promueve cuando todas las pruebas en entorno aislado en `qa` pasan sin errores.
    - Mover los cambios validados de `[Unreleased]` a la nueva versión semántica `[X.Y.Z]` en `CHANGELOG.md`.
    - Registrar la fila `qa` → `main` en la tabla de intercambio de ramas con el tag/release generado.
-4. **Si ocurre un `hotfix/*` desde `main`:**
-   - Tras fusionar el `hotfix/*` en `main` y emitir el release de parche (`vX.Y.Z+1`), abrir PRs de sincronización hacia `qa` y `develop` y registrar ambos intercambios en `CHANGELOG.md`.
+5. **Si ocurre un `hotfix/*` desde `main`:**
+   - Tras fusionar el `hotfix/*` en `main` y emitir el release de parche (`vX.Y.Z+1`), abrir PRs de sincronización hacia `qa` (validando en entorno aislado) y luego hacia `develop`, registrando ambos intercambios en `CHANGELOG.md`.
 
 ---
 
@@ -107,11 +134,12 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
 4. **Crear el Pull Request en GitHub (`copito111/servidor-web-json`):**
    - **Título del PR:** debe usar el formato `tipo(alcance): descripción corta` (por ejemplo, `release(qa): promover cambios de develop a qa` o `feat(aprendices): agregar búsqueda por estado`).
    - **Base ← Compare:**
-     - Desarrollo: `develop` ← `feat/...`
+     - Desarrollo: `develop` ← `feat/...` (o `develop` ← `qa` únicamente tras validar `qa` en entorno aislado)
      - Pruebas: `qa` ← `develop`
      - Producción: `main` ← `qa`
-5. **Probar localmente antes de aprobar:**
-   - Ejecutar `npm start` y verificar que `http://localhost:3000/` carga sin errores en consola ni fallos en los endpoints de `message.json`.
+5. **Probar antes de aprobar:**
+   - En ramas de desarrollo (`feat/*`, `fix/*` → `develop`), ejecutar `npm start` y verificar que `http://localhost:3000/` carga sin errores en consola ni fallos en los endpoints de `message.json`.
+   - En la rama `qa` (antes de pasar cambios a `develop` o promover a `main`), ejecutar **siempre** la validación completa del aplicativo en **entorno aislado** descrita en la sección `2.4`.
 6. **Fusionar (Merge) sin coautores:**
    - Usar **Create a merge commit** (recomendado entre `develop` → `qa` y `qa` → `main` para conservar trazabilidad) o **Squash and merge** (para `feat/*` → `develop`), eliminando cualquier línea `Co-Authored-By:` del mensaje de merge antes de confirmar.
 7. **Limpiar rama temporal:** eliminar la rama `feat/*` o `fix/*` tanto en local como en `origin` tras completar el merge.
@@ -135,6 +163,7 @@ Cada transición entre ramas debe quedar trazada en [`CHANGELOG.md`](CHANGELOG.m
 - [ ] Sin coautores (`Co-Authored-By` ausente en commits y descripción del merge)
 - [ ] Commits verificados localmente y en GitHub bajo la cuenta `copito111`
 - [ ] Aplicación probada en `http://localhost:3000/` con `npm start`
+- [ ] Si involucra la rama `qa` (antes de pasar a `develop` o promover a `main`): aplicativo validado **siempre en entorno aislado** (instalación limpia, puerto/datos aislados y pruebas CRUD completas)
 ```
 
 ---

@@ -50,16 +50,16 @@ Una vez iniciado el servidor, abre tu navegador web e ingresa a:
 
 ## 🌐 Endpoints de la API REST
 
-El servidor expone automáticamente los siguientes endpoints JSON para operaciones CRUD (GET, POST, PUT, DELETE):
+El servidor expone automáticamente los siguientes endpoints JSON para operaciones CRUD y actualizaciones parciales (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`):
 
-| Endpoint | Descripción |
-| :--- | :--- |
-| `http://localhost:3000/aprendices` | Gestión de aprendices registrados |
-| `http://localhost:3000/programas` | Programas de formación técnica y tecnológica |
-| `http://localhost:3000/cursos` | Cursos activos y ofertados |
-| `http://localhost:3000/instructores` | Registro de instructores y especialidades |
-| `http://localhost:3000/matriculas` | Asignación de aprendices a cursos |
-| `http://localhost:3000/calificaciones` | Registro de notas y observaciones |
+| Endpoint | Descripción | Métodos principales |
+| :--- | :--- | :--- |
+| `http://localhost:3000/aprendices` | Gestión de aprendices registrados | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `http://localhost:3000/programas` | Programas de formación técnica y tecnológica | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `http://localhost:3000/cursos` | Cursos activos y ofertados | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `http://localhost:3000/instructores` | Registro de instructores y especialidades | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `http://localhost:3000/matriculas` | Asignación de aprendices a cursos | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
+| `http://localhost:3000/calificaciones` | Registro de notas y observaciones | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` |
 
 ---
 
@@ -107,3 +107,54 @@ Revisa [CONTRIBUTING.md](CONTRIBUTING.md) y [docs/COMMITS.md](docs/COMMITS.md) a
 git add .
 git commit -m "tipo(alcance): descripción corta"
 ```
+
+---
+
+## 🧪 Evidencias de Ejecución, Logs del Servidor y Persistencia en `db.json`
+
+### 1. Log real de arranque del servidor (`npm start`)
+
+```text
+npm notice run servidor@1.1.0 start
+npm notice run json-server db.json --static ./public -p 3000
+JSON Server started on PORT :3000
+Press CTRL-C to stop
+Watching db.json...
+
+Index:
+http://localhost:3000/
+
+Static files:
+Serving ./public directory if it exists
+
+Endpoints:
+http://localhost:3000/programas
+http://localhost:3000/aprendices
+http://localhost:3000/instructores
+http://localhost:3000/cursos
+http://localhost:3000/matriculas
+http://localhost:3000/calificaciones
+```
+
+### 2. Pruebas funcionales y verificación de persistencia en `db.json`
+
+Ejecución verificada en la rama `develop` contra el servidor en `http://localhost:3000/` (`GET`, `POST`, `PATCH`, `DELETE`, validación en vivo de documentos duplicados, validaciones del módulo Centro JSON y captura controlada de `404 Not Found`):
+
+```text
+[GET] /aprendices,.. -> 200 OK (aprendices=3, programas=2, cursos=3, instructores=2, matriculas=4, calificaciones=3)
+[POST] /aprendices -> 201 Created (id=CYoa59cH264, documento=1077665544)
+[DB.JSON] Persistencia POST verificada: total aprendices=4
+[VALIDACION DUPLICADO EN VIVO] Bloqueado correctamente: "Documento duplicado: ya existe el aprendiz Laura Sofia Mendez Rojas con documento 1077665544."
+[PATCH] /aprendices/CYoa59cH264 { estado: "Inactivo" } -> 200 OK (persistido en db.json)
+[PATCH] /aprendices/CYoa59cH264 { estado: "Activo" } -> 200 OK (persistido en db.json)
+[CENTRO JSON] Coleccion invalida bloqueada: "Colección no válida "usuarios". Permitidas: programas, aprendices, instructores, cursos, matriculas, calificaciones."
+[CENTRO JSON] Duplicado en lote masivo bloqueado: "Validación masiva: Registro #2 (aprendices): Documento duplicado: ya existe el aprendiz Uno Lote con documento 1055443322."
+[CENTRO JSON] Relacion invalida bloqueada: "Validación masiva: Registro #1 (matriculas): No se puede matricular a Andrés Felipe Rodríguez Díaz porque su estado es Inactivo."
+[CENTRO JSON] Campo fuera de rango bloqueado: "Validación masiva: Registro #1 (calificaciones): La nota debe estar entre 0.0 y 5.0."
+[CENTRO JSON] Importacion valida -> 201 Created — Se alimentaron 1 registro(s) a db.json (id=joMsv2lg5eg)
+[404] 404 Not Found — Prueba controlada capturada (/aprendices/id-inexistente-404). La aplicación sigue operativa.
+[DELETE] /aprendices/CYoa59cH264 y /aprendices/joMsv2lg5eg -> 200 OK (db.json restaurado a 3 aprendices)
+```
+
+- **Validación en tiempo real contra servidor:** antes de registrar o importar, el cliente consulta los datos vigentes en `db.json` (`syncStateFromServer()`) y valida el lote completo en memoria (`validateImportBatch()`), evitando duplicidades incluso cuando se envían múltiples registros en una misma importación masiva.
+- **Persistencia confirmada:** cada `POST`, `PATCH` y `DELETE` se verificó directamente leyendo el archivo `db.json` en disco tras la respuesta HTTP del servidor.

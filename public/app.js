@@ -453,6 +453,40 @@ function populateSelects() {
 
 // ==================== VALIDACIONES E INTEGRIDAD RELACIONAL ====================
 
+const VALID_COLLECTIONS = ['programas', 'aprendices', 'instructores', 'cursos', 'matriculas', 'calificaciones'];
+
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function cloneStateCollections(source = state) {
+  return {
+    aprendices: [...(source.aprendices || [])],
+    programas: [...(source.programas || [])],
+    cursos: [...(source.cursos || [])],
+    instructores: [...(source.instructores || [])],
+    matriculas: [...(source.matriculas || [])],
+    calificaciones: [...(source.calificaciones || [])]
+  };
+}
+
+// Sincroniza memoria local con datos vigentes del servidor antes de validar
+async function syncStateFromServer() {
+  const result = await ApiService.fetchAllCollections();
+  const collections = result.data;
+
+  state.aprendices = [...collections.aprendices];
+  state.programas = [...collections.programas];
+  state.cursos = [...collections.cursos];
+  state.instructores = [...collections.instructores];
+  state.matriculas = [...collections.matriculas];
+  state.calificaciones = [...collections.calificaciones];
+  state.serverOnline = true;
+  updateServerStatus(true, `Conectado a ${ApiService.baseUrl}`);
+
+  return state;
+}
+
 function normalizeKey(value) {
   return String(value ?? '').trim().toLowerCase();
 }
@@ -467,17 +501,23 @@ function parseReferenceId(rawId) {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : trimmed;
 }
 
-function validateAprendizData(data, currentId = '') {
-  if (!data.documento || !data.nombres || !data.apellidos || !data.correo) {
-    return 'Completa todos los campos obligatorios del aprendiz.';
+function validateAprendizData(data, currentId = '', targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de aprendiz debe ser un objeto JSON válido.';
   }
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento)) {
+  if (!data.documento || !data.nombres || !data.apellidos || !data.correo) {
+    return 'Completa todos los campos obligatorios del aprendiz (documento, nombres, apellidos, correo).';
+  }
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(String(data.documento).trim())) {
     return 'El documento debe tener entre 4 y 20 caracteres alfanuméricos.';
   }
   if (!isValidEmail(data.correo)) {
     return 'Ingresa un correo electrónico válido.';
   }
-  const duplicate = state.aprendices.find(
+  if (data.estado !== 'Activo' && data.estado !== 'Inactivo') {
+    return 'El estado del aprendiz debe ser "Activo" o "Inactivo".';
+  }
+  const duplicate = (targetState.aprendices || []).find(
     a => normalizeKey(a.documento) === normalizeKey(data.documento) && String(a.id) !== String(currentId)
   );
   if (duplicate) {
@@ -486,14 +526,20 @@ function validateAprendizData(data, currentId = '') {
   return null;
 }
 
-function validateProgramaData(data, currentId = '') {
+function validateProgramaData(data, currentId = '', targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de programa debe ser un objeto JSON válido.';
+  }
   if (!data.nombre || !data.codigo || !data.nivel) {
     return 'Nombre, código y nivel son obligatorios para el programa.';
   }
   if (Number.isNaN(data.duracion) || data.duracion < 1) {
     return 'La duración del programa debe ser mayor o igual a 1 mes.';
   }
-  const duplicate = state.programas.find(
+  if (typeof data.estado !== 'boolean') {
+    return 'El estado del programa debe ser booleano (true o false).';
+  }
+  const duplicate = (targetState.programas || []).find(
     p => normalizeKey(p.codigo) === normalizeKey(data.codigo) && String(p.id) !== String(currentId)
   );
   if (duplicate) {
@@ -502,23 +548,29 @@ function validateProgramaData(data, currentId = '') {
   return null;
 }
 
-function validateCursoData(data, currentId = '') {
+function validateCursoData(data, currentId = '', targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de curso debe ser un objeto JSON válido.';
+  }
   if (!data.nombre) {
     return 'El nombre del curso es obligatorio.';
   }
   if (Number.isNaN(data.horas) || data.horas < 1) {
     return 'La intensidad horaria del curso debe ser mayor a 0.';
   }
-  const duplicate = state.cursos.find(
+  if (!['Disponible', 'En Curso', 'Cerrado'].includes(data.estado)) {
+    return 'El estado del curso debe ser Disponible, En Curso o Cerrado.';
+  }
+  const duplicate = (targetState.cursos || []).find(
     c => normalizeKey(c.nombre) === normalizeKey(data.nombre) && String(c.id) !== String(currentId)
   );
   if (duplicate) {
     return `Ya existe un curso registrado con el nombre "${data.nombre}".`;
   }
-  if (data.instructorId !== null && data.instructorId !== '') {
-    const instructor = state.instructores.find(i => String(i.id) === String(data.instructorId));
+  if (data.instructorId !== null && data.instructorId !== undefined && data.instructorId !== '') {
+    const instructor = (targetState.instructores || []).find(i => String(i.id) === String(data.instructorId));
     if (!instructor) {
-      return 'El instructor seleccionado no existe en el sistema.';
+      return `Integridad referencial: el instructor #${data.instructorId} no existe en el sistema.`;
     }
     if (instructor.estado === false) {
       return `El instructor ${instructor.nombres} ${instructor.apellidos} está inactivo.`;
@@ -527,17 +579,20 @@ function validateCursoData(data, currentId = '') {
   return null;
 }
 
-function validateInstructorData(data, currentId = '') {
+function validateInstructorData(data, currentId = '', targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de instructor debe ser un objeto JSON válido.';
+  }
   if (!data.documento || !data.nombres || !data.apellidos || !data.correo || !data.especialidad) {
     return 'Completa todos los campos obligatorios del instructor.';
   }
-  if (!/^[0-9A-Za-z-]{4,20}$/.test(data.documento)) {
+  if (!/^[0-9A-Za-z-]{4,20}$/.test(String(data.documento).trim())) {
     return 'El documento del instructor debe tener entre 4 y 20 caracteres alfanuméricos.';
   }
   if (!isValidEmail(data.correo)) {
     return 'Ingresa un correo electrónico válido para el instructor.';
   }
-  const duplicate = state.instructores.find(
+  const duplicate = (targetState.instructores || []).find(
     i => normalizeKey(i.documento) === normalizeKey(data.documento) && String(i.id) !== String(currentId)
   );
   if (duplicate) {
@@ -546,27 +601,33 @@ function validateInstructorData(data, currentId = '') {
   return null;
 }
 
-function validateMatriculaData(data) {
+function validateMatriculaData(data, targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de matrícula debe ser un objeto JSON válido.';
+  }
   if (!data.aprendizId || !data.cursoId) {
     return 'Debes seleccionar un aprendiz y un curso válidos.';
   }
-  const aprendiz = state.aprendices.find(a => String(a.id) === String(data.aprendizId));
+  if (!['Matriculado', 'Finalizado', 'Retirado'].includes(data.estado)) {
+    return 'El estado de la matrícula debe ser Matriculado, Finalizado o Retirado.';
+  }
+  const aprendiz = (targetState.aprendices || []).find(a => String(a.id) === String(data.aprendizId));
   if (!aprendiz) {
-    return 'Integridad referencial: el aprendiz seleccionado no existe.';
+    return `Integridad referencial: el aprendiz #${data.aprendizId} no existe.`;
   }
   if (aprendiz.estado !== 'Activo') {
     return `No se puede matricular a ${aprendiz.nombres} ${aprendiz.apellidos} porque su estado es ${aprendiz.estado}.`;
   }
 
-  const curso = state.cursos.find(c => String(c.id) === String(data.cursoId));
+  const curso = (targetState.cursos || []).find(c => String(c.id) === String(data.cursoId));
   if (!curso) {
-    return 'Integridad referencial: el curso seleccionado no existe.';
+    return `Integridad referencial: el curso #${data.cursoId} no existe.`;
   }
   if (curso.estado === 'Cerrado') {
     return `No se puede matricular en "${curso.nombre}" porque el curso está Cerrado.`;
   }
 
-  const duplicate = state.matriculas.find(
+  const duplicate = (targetState.matriculas || []).find(
     m =>
       String(m.aprendizId) === String(data.aprendizId) &&
       String(m.cursoId) === String(data.cursoId) &&
@@ -582,15 +643,21 @@ function validateMatriculaData(data) {
   return null;
 }
 
-function validateCalificacionData(data) {
-  const matricula = state.matriculas.find(m => String(m.id) === String(data.matriculaId));
+function validateCalificacionData(data, targetState = state) {
+  if (!isPlainObject(data)) {
+    return 'El registro de calificación debe ser un objeto JSON válido.';
+  }
+  if (data.matriculaId === null || data.matriculaId === undefined || data.matriculaId === '') {
+    return 'La calificación debe estar asociada a una matrícula válida.';
+  }
+  const matricula = (targetState.matriculas || []).find(m => String(m.id) === String(data.matriculaId));
   if (!matricula) {
-    return 'Integridad referencial: la matrícula asociada no existe.';
+    return `Integridad referencial: la matrícula #${data.matriculaId} asociada no existe.`;
   }
   if (matricula.estado === 'Retirado') {
     return 'No se pueden registrar calificaciones sobre una matrícula en estado Retirado.';
   }
-  if (Number.isNaN(data.nota) || data.nota < 0 || data.nota > 5) {
+  if (typeof data.nota !== 'number' || Number.isNaN(data.nota) || data.nota < 0 || data.nota > 5) {
     return 'La nota debe estar entre 0.0 y 5.0.';
   }
   if (!data.fecha) {
@@ -599,25 +666,25 @@ function validateCalificacionData(data) {
   return null;
 }
 
-function checkReferentialIntegrityBeforeDelete(resource, id) {
+function checkReferentialIntegrityBeforeDelete(resource, id, targetState = state) {
   const targetId = String(id);
   if (resource === 'aprendices') {
-    const deps = state.matriculas.filter(m => String(m.aprendizId) === targetId);
+    const deps = (targetState.matriculas || []).filter(m => String(m.aprendizId) === targetId);
     if (deps.length > 0) {
       return `Integridad referencial: el aprendiz tiene ${deps.length} matrícula(s) asociada(s). Elimínalas primero.`;
     }
   } else if (resource === 'instructores') {
-    const deps = state.cursos.filter(c => String(c.instructorId) === targetId);
+    const deps = (targetState.cursos || []).filter(c => String(c.instructorId) === targetId);
     if (deps.length > 0) {
       return `Integridad referencial: el instructor está asignado a ${deps.length} curso(s). Reasígnalos primero.`;
     }
   } else if (resource === 'cursos') {
-    const deps = state.matriculas.filter(m => String(m.cursoId) === targetId);
+    const deps = (targetState.matriculas || []).filter(m => String(m.cursoId) === targetId);
     if (deps.length > 0) {
       return `Integridad referencial: el curso tiene ${deps.length} matrícula(s) asociada(s). Elimínalas primero.`;
     }
   } else if (resource === 'matriculas') {
-    const deps = state.calificaciones.filter(q => String(q.matriculaId) === targetId);
+    const deps = (targetState.calificaciones || []).filter(q => String(q.matriculaId) === targetId);
     if (deps.length > 0) {
       return `Integridad referencial: la matrícula tiene ${deps.length} calificación(es) registrada(s). Elimínalas primero.`;
     }
@@ -642,16 +709,17 @@ async function saveAprendiz(e) {
     estado: document.getElementById('aprendizEstado').value
   };
 
-  const validationError = validateAprendizData(data, id);
-  if (validationError) {
-    showToast(validationError, 'error');
-    if (validationError.toLowerCase().includes('documento')) {
-      document.getElementById('aprendizDoc')?.focus();
-    }
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateAprendizData(data, id, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      if (validationError.toLowerCase().includes('documento')) {
+        document.getElementById('aprendizDoc')?.focus();
+      }
+      return;
+    }
+
     if (id) {
       const res = await ApiService.updateRecord('aprendices', id, data);
       notifyHttpSuccess(res, 'Aprendiz actualizado en db.json');
@@ -715,13 +783,14 @@ async function savePrograma(e) {
     estado: document.getElementById('programaEstado').value === 'true'
   };
 
-  const validationError = validateProgramaData(data, id);
-  if (validationError) {
-    showToast(validationError, 'error');
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateProgramaData(data, id, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
+
     if (id) {
       const res = await ApiService.updateRecord('programas', id, data);
       notifyHttpSuccess(res, 'Programa actualizado en db.json');
@@ -764,13 +833,14 @@ async function saveCurso(e) {
     estado: document.getElementById('cursoEstado').value
   };
 
-  const validationError = validateCursoData(data, id);
-  if (validationError) {
-    showToast(validationError, 'error');
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateCursoData(data, id, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
+
     if (id) {
       const res = await ApiService.updateRecord('cursos', id, data);
       notifyHttpSuccess(res, 'Curso modificado en db.json');
@@ -814,13 +884,14 @@ async function saveInstructor(e) {
     estado: existing ? existing.estado !== false : true
   };
 
-  const validationError = validateInstructorData(data, id);
-  if (validationError) {
-    showToast(validationError, 'error');
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateInstructorData(data, id, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
+
     if (id) {
       const res = await ApiService.updateRecord('instructores', id, data);
       notifyHttpSuccess(res, 'Instructor modificado en db.json');
@@ -862,13 +933,14 @@ async function saveMatricula(e) {
     estado: document.getElementById('matEstado').value
   };
 
-  const validationError = validateMatriculaData(data);
-  if (validationError) {
-    showToast(validationError, 'error');
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateMatriculaData(data, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
+
     const res = await ApiService.createRecord('matriculas', data);
     notifyHttpSuccess(res, 'Matrícula registrada en db.json');
     closeModal('modalMatricula');
@@ -913,13 +985,14 @@ async function saveCalificacion(e) {
     fecha: document.getElementById('califFecha').value
   };
 
-  const validationError = validateCalificacionData(data);
-  if (validationError) {
-    showToast(validationError, 'error');
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const validationError = validateCalificacionData(data, freshState);
+    if (validationError) {
+      showToast(validationError, 'error');
+      return;
+    }
+
     if (id) {
       const res = await ApiService.updateRecord('calificaciones', id, data);
       notifyHttpSuccess(res, 'Calificación actualizada en db.json');
@@ -934,19 +1007,20 @@ async function saveCalificacion(e) {
   }
 }
 
-// Eliminar Registro Genérico con validación de integridad referencial
+// Eliminar Registro Genérico con validación de integridad referencial sobre datos vigentes
 async function deleteRecord(resource, id) {
-  const integrityError = checkReferentialIntegrityBeforeDelete(resource, id);
-  if (integrityError) {
-    showToast(integrityError, 'warning');
-    return;
-  }
-
-  if (!confirm(`¿Estás seguro de eliminar este registro (#${id}) de ${resource}?`)) {
-    return;
-  }
-
   try {
+    const freshState = await syncStateFromServer();
+    const integrityError = checkReferentialIntegrityBeforeDelete(resource, id, freshState);
+    if (integrityError) {
+      showToast(integrityError, 'warning');
+      return;
+    }
+
+    if (!confirm(`¿Estás seguro de eliminar este registro (#${id}) de ${resource}?`)) {
+      return;
+    }
+
     const res = await ApiService.deleteRecord(resource, id);
     notifyHttpSuccess(res, `Registro #${id} eliminado de ${resource}`);
     await fetchAllData();
@@ -1363,13 +1437,162 @@ function initDefaultEditorTemplate() {
   }
 }
 
-function validateFeedItem(collection, item) {
-  if (collection === 'aprendices') return validateAprendizData(item);
-  if (collection === 'programas') return validateProgramaData(item);
-  if (collection === 'cursos') return validateCursoData(item);
-  if (collection === 'instructores') return validateInstructorData(item);
-  if (collection === 'matriculas') return validateMatriculaData(item);
-  if (collection === 'calificaciones') return validateCalificacionData(item);
+function normalizeFeedItem(collection, rawItem) {
+  if (!isPlainObject(rawItem)) {
+    return rawItem;
+  }
+
+  if (collection === 'aprendices') {
+    return {
+      ...rawItem,
+      documento: String(rawItem.documento ?? '').trim(),
+      nombres: String(rawItem.nombres ?? '').trim(),
+      apellidos: String(rawItem.apellidos ?? '').trim(),
+      correo: String(rawItem.correo ?? '').trim(),
+      telefono: String(rawItem.telefono ?? '').trim(),
+      ciudad: String(rawItem.ciudad ?? '').trim(),
+      fechaNacimiento: String(rawItem.fechaNacimiento ?? '').trim(),
+      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Activo'
+    };
+  }
+
+  if (collection === 'programas') {
+    return {
+      ...rawItem,
+      nombre: String(rawItem.nombre ?? '').trim(),
+      codigo: String(rawItem.codigo ?? '').trim().toUpperCase(),
+      nivel: String(rawItem.nivel ?? '').trim(),
+      duracion: typeof rawItem.duracion === 'number' ? rawItem.duracion : parseInt(rawItem.duracion, 10),
+      estado: rawItem.estado !== undefined ? rawItem.estado : true
+    };
+  }
+
+  if (collection === 'cursos') {
+    return {
+      ...rawItem,
+      nombre: String(rawItem.nombre ?? '').trim(),
+      descripcion: String(rawItem.descripcion ?? '').trim(),
+      horas: typeof rawItem.horas === 'number' ? rawItem.horas : parseInt(rawItem.horas, 10),
+      instructorId: rawItem.instructorId !== undefined && rawItem.instructorId !== null && rawItem.instructorId !== ''
+        ? parseReferenceId(rawItem.instructorId)
+        : null,
+      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Disponible'
+    };
+  }
+
+  if (collection === 'instructores') {
+    return {
+      ...rawItem,
+      documento: String(rawItem.documento ?? '').trim(),
+      nombres: String(rawItem.nombres ?? '').trim(),
+      apellidos: String(rawItem.apellidos ?? '').trim(),
+      correo: String(rawItem.correo ?? '').trim(),
+      especialidad: String(rawItem.especialidad ?? '').trim(),
+      estado: rawItem.estado !== undefined ? rawItem.estado : true
+    };
+  }
+
+  if (collection === 'matriculas') {
+    return {
+      ...rawItem,
+      aprendizId: parseReferenceId(rawItem.aprendizId),
+      cursoId: parseReferenceId(rawItem.cursoId),
+      fechaMatricula: String(rawItem.fechaMatricula ?? '').trim(),
+      estado: rawItem.estado !== undefined ? String(rawItem.estado).trim() : 'Matriculado'
+    };
+  }
+
+  if (collection === 'calificaciones') {
+    return {
+      ...rawItem,
+      matriculaId: parseReferenceId(rawItem.matriculaId),
+      nota: typeof rawItem.nota === 'number' ? rawItem.nota : parseFloat(rawItem.nota),
+      observacion: String(rawItem.observacion ?? '').trim(),
+      fecha: String(rawItem.fecha ?? '').trim()
+    };
+  }
+
+  return rawItem;
+}
+
+function validateFeedItem(collection, item, targetState = state) {
+  if (!VALID_COLLECTIONS.includes(collection)) {
+    return `Colección no permitida "${collection}". Colecciones válidas: ${VALID_COLLECTIONS.join(', ')}.`;
+  }
+  const normalized = normalizeFeedItem(collection, item);
+  if (collection === 'aprendices') return validateAprendizData(normalized, '', targetState);
+  if (collection === 'programas') return validateProgramaData(normalized, '', targetState);
+  if (collection === 'cursos') return validateCursoData(normalized, '', targetState);
+  if (collection === 'instructores') return validateInstructorData(normalized, '', targetState);
+  if (collection === 'matriculas') return validateMatriculaData(normalized, targetState);
+  if (collection === 'calificaciones') return validateCalificacionData(normalized, targetState);
+  return null;
+}
+
+function buildImportOperations(parsed, target) {
+  const operations = [];
+
+  if (target === 'root') {
+    if (!isPlainObject(parsed)) {
+      return { error: 'Para importación en modo raíz, el JSON debe ser un objeto con colecciones válidas.' };
+    }
+    for (const [key, items] of Object.entries(parsed)) {
+      if (key === '$schema') continue;
+      if (!VALID_COLLECTIONS.includes(key)) {
+        return { error: `Colección no válida "${key}". Permitidas: ${VALID_COLLECTIONS.join(', ')}.` };
+      }
+      if (!Array.isArray(items) && !isPlainObject(items)) {
+        return { error: `La colección "${key}" debe contener un arreglo de registros o un objeto.` };
+      }
+      const list = Array.isArray(items) ? items : [items];
+      for (const rawItem of list) {
+        operations.push({ collection: key, item: normalizeFeedItem(key, rawItem) });
+      }
+    }
+  } else {
+    if (!VALID_COLLECTIONS.includes(target)) {
+      return { error: `Colección destino no válida: "${target}".` };
+    }
+    if (Array.isArray(parsed)) {
+      for (const rawItem of parsed) {
+        operations.push({ collection: target, item: normalizeFeedItem(target, rawItem) });
+      }
+    } else if (isPlainObject(parsed) && Array.isArray(parsed[target])) {
+      for (const rawItem of parsed[target]) {
+        operations.push({ collection: target, item: normalizeFeedItem(target, rawItem) });
+      }
+    } else if (isPlainObject(parsed)) {
+      operations.push({ collection: target, item: normalizeFeedItem(target, parsed) });
+    } else {
+      return { error: 'El JSON a importar debe ser un objeto o un arreglo de objetos.' };
+    }
+  }
+
+  if (operations.length === 0) {
+    return { error: 'No se encontraron registros para importar en el JSON.' };
+  }
+
+  return { operations };
+}
+
+function validateImportBatch(operations, baseState = state) {
+  const workingState = cloneStateCollections(baseState);
+
+  for (let idx = 0; idx < operations.length; idx++) {
+    const { collection, item } = operations[idx];
+    const validationError = validateFeedItem(collection, item, workingState);
+    if (validationError) {
+      return `Registro #${idx + 1} (${collection}): ${validationError}`;
+    }
+
+    // Registra el registro validado en workingState para detectar duplicados o relaciones dentro del mismo lote
+    const virtualRecord = {
+      ...item,
+      id: item.id !== undefined && item.id !== null && item.id !== '' ? item.id : `__lote_${idx + 1}`
+    };
+    workingState[collection].push(virtualRecord);
+  }
+
   return null;
 }
 
@@ -1390,39 +1613,28 @@ async function submitFeedJson() {
   }
 
   const target = document.getElementById('feedTarget').value;
-  const operations = [];
-
-  if (target === 'root') {
-    for (const [key, items] of Object.entries(parsed)) {
-      if (Array.isArray(items)) {
-        for (const item of items) operations.push({ collection: key, item });
-      } else if (typeof items === 'object' && items !== null) {
-        operations.push({ collection: key, item: items });
-      }
-    }
-  } else if (Array.isArray(parsed)) {
-    for (const item of parsed) operations.push({ collection: target, item });
-  } else if (parsed[target] && Array.isArray(parsed[target])) {
-    for (const item of parsed[target]) operations.push({ collection: target, item });
-  } else {
-    operations.push({ collection: target, item: parsed });
-  }
-
-  for (const op of operations) {
-    const validationError = validateFeedItem(op.collection, op.item);
-    if (validationError) {
-      showToast(`Validación (${op.collection}): ${validationError}`, 'error');
-      return;
-    }
+  const built = buildImportOperations(parsed, target);
+  if (built.error) {
+    showToast(built.error, 'error');
+    return;
   }
 
   try {
-    let lastResult = null;
-    for (const op of operations) {
-      lastResult = await ApiService.createRecord(op.collection, op.item);
+    const freshState = await syncStateFromServer();
+    const batchError = validateImportBatch(built.operations, freshState);
+    if (batchError) {
+      showToast(`Validación masiva: ${batchError}`, 'error');
+      return;
     }
 
-    notifyHttpSuccess(lastResult, `Se alimentaron ${operations.length} registro(s) a db.json`);
+    let lastResult = null;
+    for (const op of built.operations) {
+      const payload = { ...op.item };
+      delete payload.id;
+      lastResult = await ApiService.createRecord(op.collection, payload);
+    }
+
+    notifyHttpSuccess(lastResult, `Se alimentaron ${built.operations.length} registro(s) a db.json`);
     await fetchAllData();
   } catch (err) {
     notifyHttpError(err, 'Error al alimentar servidor');

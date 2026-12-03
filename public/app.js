@@ -550,14 +550,14 @@ function hasExcessiveRepeats(value, limit = 4) {
 }
 
 const VALIDATION_RULES = {
-  documento: { min: 6, max: 15, pattern: /^(?=.*\d)[A-Za-z0-9]{6,15}$/ },
+  documento: { min: 3, max: 11, pattern: /^\d{3,11}$/ },
   nombrePersona: { min: 2, max: 60, pattern: /^[\p{L}]+(?:[ '\-][\p{L}]+)*$/u },
   correo: { max: 100, pattern: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/ },
-  telefono: { minDigits: 7, maxDigits: 15, pattern: /^\+?[0-9][0-9\s-]{6,17}$/ },
+  telefono: { minDigits: 7, maxDigits: 15, pattern: /^\d{7,15}$/ },
   ciudad: { min: 2, max: 60, pattern: /^[\p{L}]+(?:[ '\-.][\p{L}]+)*$/u },
   especialidad: { min: 3, max: 80, minLetters: 2, pattern: /^[\p{L}0-9 .,#+&/\-()]+$/u },
   tituloAcademico: { min: 3, max: 100, minLetters: 2, pattern: /^[\p{L}0-9 .,#+&/\-():]+$/u },
-  codigoPrograma: { min: 2, max: 20, pattern: /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/ },
+  codigoPrograma: { min: 2, max: 20, pattern: /^\d{2,20}$/ },
   descripcionMax: 300,
   duracionMeses: { min: 1, max: 60 },
   horasCurso: { min: 1, max: 1000 },
@@ -588,17 +588,17 @@ function validatePersonName(rawValue, label) {
 function validateDocumentValue(rawValue, items, currentId, entityLabel) {
   const value = String(rawValue ?? '').trim();
   if (!value) return `El documento del ${entityLabel} es obligatorio.`;
+  if (/\D/.test(value)) {
+    return 'El documento solo admite números (sin letras, espacios ni símbolos).';
+  }
   if (value.length < VALIDATION_RULES.documento.min || value.length > VALIDATION_RULES.documento.max) {
-    return `El documento debe tener entre ${VALIDATION_RULES.documento.min} y ${VALIDATION_RULES.documento.max} caracteres.`;
+    return `El documento debe tener entre ${VALIDATION_RULES.documento.min} y ${VALIDATION_RULES.documento.max} dígitos.`;
   }
-  if (!VALIDATION_RULES.documento.pattern.test(value)) {
-    return 'El documento solo admite letras y dígitos (con al menos un número, sin símbolos ni espacios).';
-  }
-  if (/^([0-9A-Za-z])\1+$/.test(value)) {
-    return 'El documento no puede ser una secuencia idéntica de caracteres.';
+  if (/^(\d)\1+$/.test(value)) {
+    return 'El documento no puede ser una secuencia idéntica de dígitos.';
   }
   const duplicate = (items || []).find(
-    item => normalizeKey(item.documento) === normalizeKey(value) && String(item.id) !== String(currentId)
+    item => String(item.documento ?? '').trim() === value && String(item.id) !== String(currentId)
   );
   if (duplicate) {
     return `Documento duplicado: ya existe un ${entityLabel} con el documento ${value}.`;
@@ -621,14 +621,13 @@ function validateEmailValue(rawValue) {
 function validatePhoneValue(rawValue) {
   const value = String(rawValue ?? '').trim();
   if (!value) return null;
-  if (!VALIDATION_RULES.telefono.pattern.test(value) || /--|-$/.test(value)) {
-    return 'Teléfono inválido: usa solo dígitos (7 a 15), espacios o guiones simples.';
+  if (/\D/.test(value)) {
+    return 'El teléfono solo admite números (sin letras, espacios ni símbolos).';
   }
-  const digits = value.replace(/\D/g, '');
-  if (digits.length < VALIDATION_RULES.telefono.minDigits || digits.length > VALIDATION_RULES.telefono.maxDigits) {
-    return `El teléfono debe contener entre ${VALIDATION_RULES.telefono.minDigits} y ${VALIDATION_RULES.telefono.maxDigits} dígitos.`;
+  if (value.length < VALIDATION_RULES.telefono.minDigits || value.length > VALIDATION_RULES.telefono.maxDigits) {
+    return `El teléfono debe tener entre ${VALIDATION_RULES.telefono.minDigits} y ${VALIDATION_RULES.telefono.maxDigits} dígitos.`;
   }
-  if (/^(\d)\1+$/.test(digits)) {
+  if (/^(\d)\1+$/.test(value)) {
     return 'El número de teléfono no puede tener todos sus dígitos iguales.';
   }
   return null;
@@ -709,16 +708,16 @@ const FIELD_VALIDATORS = {
   programas: {
     nombre: (v) => validateAcademicText(v, 'Nombre del programa', VALIDATION_RULES.tituloAcademico),
     codigo: (v, { currentId, targetState }) => {
-      const code = String(v ?? '').trim().toUpperCase();
+      const code = String(v ?? '').trim();
       if (!code) return 'El código del programa es obligatorio.';
-      if (code.length < VALIDATION_RULES.codigoPrograma.min || code.length > VALIDATION_RULES.codigoPrograma.max) {
-        return `El código debe tener entre ${VALIDATION_RULES.codigoPrograma.min} y ${VALIDATION_RULES.codigoPrograma.max} caracteres.`;
+      if (/\D/.test(code)) {
+        return 'El código del programa solo admite números (sin letras, espacios ni símbolos).';
       }
-      if (!VALIDATION_RULES.codigoPrograma.pattern.test(code) || !hasAlphanumeric(code)) {
-        return 'El código solo admite letras, números y guiones internos (ej: ADSO-01).';
+      if (code.length < VALIDATION_RULES.codigoPrograma.min || code.length > VALIDATION_RULES.codigoPrograma.max) {
+        return `El código debe tener entre ${VALIDATION_RULES.codigoPrograma.min} y ${VALIDATION_RULES.codigoPrograma.max} dígitos.`;
       }
       const duplicate = (targetState.programas || []).find(
-        p => normalizeKey(p.codigo) === normalizeKey(code) && String(p.id) !== String(currentId)
+        p => String(p.codigo ?? '').trim() === code && String(p.id) !== String(currentId)
       );
       return duplicate ? `Código duplicado: ya existe un programa con el código ${code}.` : null;
     },
@@ -1082,7 +1081,7 @@ const FORM_CONFIGS = {
     getId: () => document.getElementById('programaId')?.value || '',
     getData: () => ({
       nombre: document.getElementById('programaNombre')?.value.trim() || '',
-      codigo: (document.getElementById('programaCodigo')?.value.trim() || '').toUpperCase(),
+      codigo: document.getElementById('programaCodigo')?.value.trim() || '',
       nivel: document.getElementById('programaNivel')?.value || '',
       duracion: parseStrictInteger(document.getElementById('programaDuracion')?.value),
       estado: document.getElementById('programaEstado')?.value === 'true'
@@ -1390,7 +1389,7 @@ async function savePrograma(e) {
   const id = document.getElementById('programaId').value;
   const data = {
     nombre: document.getElementById('programaNombre').value.trim(),
-    codigo: document.getElementById('programaCodigo').value.trim().toUpperCase(),
+    codigo: document.getElementById('programaCodigo').value.trim(),
     nivel: document.getElementById('programaNivel').value,
     duracion: parseStrictInteger(document.getElementById('programaDuracion').value),
     estado: document.getElementById('programaEstado').value === 'true'
@@ -1998,7 +1997,7 @@ const TEMPLATES = {
     data: [
       {
         nombre: "Inteligencia Artificial y Ciencia de Datos",
-        codigo: "IACD",
+        codigo: "228106",
         nivel: "Tecnólogo",
         duracion: 24,
         estado: true
@@ -2076,7 +2075,6 @@ function normalizeFeedItem(collection, rawItem) {
   if (collection === 'aprendices') {
     if (normalized.estado === undefined) normalized.estado = 'Activo';
   } else if (collection === 'programas') {
-    if (typeof normalized.codigo === 'string') normalized.codigo = normalized.codigo.toUpperCase();
     if (normalized.estado === undefined) normalized.estado = true;
   } else if (collection === 'cursos') {
     if (normalized.estado === undefined) normalized.estado = 'Disponible';

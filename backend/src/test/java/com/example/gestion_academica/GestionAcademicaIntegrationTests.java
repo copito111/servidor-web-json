@@ -5,6 +5,7 @@ import com.example.gestion_academica.repository.AprendizRepository;
 import com.example.gestion_academica.repository.ProgramaRepository;
 import com.example.gestion_academica.repository.SeedControlRepository;
 import com.example.gestion_academica.service.DataInitializer;
+import com.example.gestion_academica.service.DatabaseSchemaStateDetector;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,12 +22,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -280,17 +286,28 @@ class GestionAcademicaIntegrationTests {
     }
 
     @Test
-    void dataInitializerSeedsOnlyOnceAndKeepsEmptyTablesAfterDeletion() {
+    void dataInitializerSeedsOnlyOnceAndKeepsEmptyTablesAfterDeletion() throws Exception {
+        DataSource freshDataSource = mock(DataSource.class);
+        when(freshDataSource.getConnection()).thenAnswer(inv ->
+                DriverManager.getConnection("jdbc:h2:mem:fresh_schema_check;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE", "sa", "")
+        );
+
+        DatabaseSchemaStateDetector detector = new DatabaseSchemaStateDetector();
+        detector.postProcessAfterInitialization(freshDataSource, "dataSource");
+        assertTrue(detector.isFreshDatabaseAtStartup());
+
         DataInitializer initializer = new DataInitializer(
                 programaRepository,
                 aprendizRepository,
-                seedControlRepository
+                seedControlRepository,
+                detector
         );
 
         // Primera inicialización sobre base nueva
         initializer.run(null);
         assertEquals(2, programaRepository.count());
         assertEquals(3, aprendizRepository.count());
+        assertTrue(seedControlRepository.existsById(DataInitializer.INITIAL_SEED_KEY));
 
         // El usuario elimina todos los registros de ambos módulos
         aprendizRepository.deleteAll();
@@ -302,5 +319,40 @@ class GestionAcademicaIntegrationTests {
         initializer.run(null);
         assertEquals(0, aprendizRepository.count());
         assertEquals(0, programaRepository.count());
+    }
+
+    @Test
+    void dataInitializerPreservesEmptyTablesWhenUpgradingFromExistingV130Database() throws Exception {
+        String v130JdbcUrl = "jdbc:h2:mem:v130_existing_empty;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+        try (Connection conn = DriverManager.getConnection(v130JdbcUrl, "sa", "");
+             Statement stmt = conn.createStatement()) {
+            stmt.execute("DROP TABLE IF EXISTS seed_control");
+            stmt.execute("DROP TABLE IF EXISTS aprendices");
+            stmt.execute("DROP TABLE IF EXISTS programas");
+            stmt.execute("CREATE TABLE programas (id BIGINT PRIMARY KEY, nombre VARCHAR(120), codigo VARCHAR(20), nivel VARCHAR(20), duracion INT, estado BOOLEAN)");
+            stmt.execute("CREATE TABLE aprendices (id BIGINT PRIMARY KEY, documento VARCHAR(20), nombres VARCHAR(80), apellidos VARCHAR(80), correo VARCHAR(120), telefono VARCHAR(20), fecha_nacimiento DATE, ciudad VARCHAR(80), estado VARCHAR(20))");
+        }
+
+        DataSource existingV130DataSource = mock(DataSource.class);
+        when(existingV130DataSource.getConnection()).thenAnswer(inv ->
+                DriverManager.getConnection(v130JdbcUrl, "sa", "")
+        );
+
+        DatabaseSchemaStateDetector detector = new DatabaseSchemaStateDetector();
+        detector.postProcessAfterInitialization(existingV130DataSource, "dataSource");
+        assertFalse(detector.isFreshDatabaseAtStartup());
+
+        // Simula arranque tras actualizar desde v1.3.0: tablas vacías y sin SEED_INICIAL_V1 previo
+        DataInitializer initializer = new DataInitializer(
+                programaRepository,
+                aprendizRepository,
+                seedControlRepository,
+                detector
+        );
+        initializer.run(null);
+
+        assertEquals(0, programaRepository.count());
+        assertEquals(0, aprendizRepository.count());
+        assertTrue(seedControlRepository.existsById(DataInitializer.INITIAL_SEED_KEY));
     }
 }

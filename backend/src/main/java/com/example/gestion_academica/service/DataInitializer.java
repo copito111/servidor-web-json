@@ -18,6 +18,7 @@ import java.util.List;
 
 /**
  * Carga inicial única de registros equivalentes a db.json solo al inicializar una base nueva.
+ * Si la base ya existía (p. ej. v1.3.0 con tablas vacías o con datos), conserva su estado intacto.
  */
 @Component
 @Profile("!test")
@@ -28,15 +29,18 @@ public class DataInitializer implements ApplicationRunner {
     private final ProgramaRepository programaRepository;
     private final AprendizRepository aprendizRepository;
     private final SeedControlRepository seedControlRepository;
+    private final DatabaseSchemaStateDetector schemaStateDetector;
 
     public DataInitializer(
             ProgramaRepository programaRepository,
             AprendizRepository aprendizRepository,
-            SeedControlRepository seedControlRepository
+            SeedControlRepository seedControlRepository,
+            DatabaseSchemaStateDetector schemaStateDetector
     ) {
         this.programaRepository = programaRepository;
         this.aprendizRepository = aprendizRepository;
         this.seedControlRepository = seedControlRepository;
+        this.schemaStateDetector = schemaStateDetector;
     }
 
     @Override
@@ -46,7 +50,10 @@ public class DataInitializer implements ApplicationRunner {
             return;
         }
 
-        if (programaRepository.count() == 0 && aprendizRepository.count() == 0) {
+        boolean isFreshDatabase = schemaStateDetector.isFreshDatabaseAtStartup();
+        boolean tablesEmpty = programaRepository.count() == 0 && aprendizRepository.count() == 0;
+
+        if (isFreshDatabase && tablesEmpty) {
             programaRepository.saveAll(List.of(
                     new Programa("Análisis y Desarrollo de Software", "ADSO", "Tecnólogo", 24, true),
                     new Programa("Desarrollo de Sistemas de Información", "DSI", "Técnico", 15, true)

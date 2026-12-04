@@ -1,20 +1,155 @@
-# 🚀 Sistema de Gestión Académica - Servidor JSON & Web App
+# 🚀 Sistema de Gestión Académica - Spring Boot, PostgreSQL & Web App
 
-Aplicación web interactiva que alimenta y consume en tiempo real la base de datos `db.json` mediante una API REST local impulsada por `json-server`, con separación de capas entre presentación, lógica de interfaz (`public/app.js`) y servicio HTTP (`public/api.js`).
+Proyecto de gestión académica que integra la migración por capas de **Aprendices** y **Programas** hacia **Spring Boot 4 + Spring Data JPA + PostgreSQL (Docker Compose)** junto con el cliente web desacoplado en `front-end/`, conservando intactos los archivos originales de `json-server` (`db.json`, `package.json`, `public/`) para los demás módulos del repositorio.
 
 Repositorio oficial: [https://github.com/copito111/servidor-web-json](https://github.com/copito111/servidor-web-json)
 
 ---
 
+## 🏗️ Arquitectura por Capas (Migración Spring Boot + PostgreSQL)
+
+- **Cliente Web (`front-end/`):** Reutiliza la interfaz y estilos de `public/` con separación de presentación (`front-end/index.html`, `front-end/styles.css`), lógica de interfaz (`front-end/app.js`) y capa HTTP (`front-end/api.js`) conectada mediante `fetch` y CORS hacia Spring Boot (`http://localhost:8081`).
+- **Backend (`backend/`):** Organizado estrictamente en capas:
+  - `model/`: entidades JPA `Programa` y `Aprendiz` con validaciones Bean Validation.
+  - `repository/`: interfaces `ProgramaRepository` y `AprendizRepository` con Spring Data JPA y consulta parametrizada `@Query` (`buscarPorTexto`).
+  - `service/`: reglas de negocio, normalización y validación de unicidad en `ProgramaService` y `AprendizService`.
+  - `controller/`: endpoints REST (`HealthController`, `ProgramaController`, `AprendizController`) y `GlobalExceptionHandler` para códigos `200`, `201`, `400`, `404` y `500`.
+  - `config/`: `CorsConfig` para habilitar el origen del cliente web (`front-end/`).
+- **Base de Datos (`docker-compose.yml`):** Contenedor PostgreSQL (`postgres:16-alpine`) con volumen persistente propio (`gestion_academica_pgdata`) en el puerto `5434` para evitar conflictos con instancias locales (`5432`) o `api-productos` (`5433` / `8080`).
+
+---
+
 ## 📋 Requisitos Previos
 
-Antes de comenzar, asegúrate de tener instalado en tu computador:
-- **[Node.js](https://nodejs.org/)** (versión 18 o superior).
+- **[Java JDK 27](https://www.oracle.com/java/technologies/downloads/)** (el proyecto incluye Maven Wrapper `mvnw` / `mvnw.cmd`).
+- **[Docker Desktop / Docker Engine + Compose](https://www.docker.com/)**.
+- **[Node.js](https://nodejs.org/)** (18+, opcional para ejecutar el servidor legacy `json-server`) o **[Python 3](https://www.python.org/)** para servir `front-end/`.
 - **[Git](https://git-scm.com/)**.
 
 ---
 
-## 📥 Instalación y Puesta en Marcha (Paso a Paso)
+## ⚙️ Puesta en Marcha (Spring Boot + PostgreSQL + `front-end/`)
+
+### 1. Configurar variables de entorno (`.env`)
+
+Crea tu archivo `.env` a partir de `.env.example` y ajusta `DB_PASSWORD` si lo deseas:
+
+**Windows (PowerShell):**
+```powershell
+Copy-Item .env.example .env
+```
+
+**Linux / macOS:**
+```bash
+cp .env.example .env
+```
+
+Variables configuradas en `.env`:
+- `DB_HOST=localhost`
+- `DB_PORT=5434` *(sin conflicto con PostgreSQL local `5432` ni `api-productos` `5433`)*
+- `DB_NAME=gestion_academica_db`
+- `DB_USER=academica_user`
+- `DB_PASSWORD=...`
+- `SERVER_PORT=8081` *(sin conflicto con `api-productos` `8080` ni `json-server` `3000`)*
+- `CORS_ALLOWED_ORIGINS=http://localhost:5500,http://127.0.0.1:5500,...`
+
+### 2. Levantar PostgreSQL con Docker Compose
+
+```powershell
+docker compose up -d
+docker ps
+```
+
+### 3. Ejecutar el backend Spring Boot
+
+**Windows (PowerShell):**
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+**Linux / macOS:**
+```bash
+cd backend
+chmod +x mvnw
+./mvnw spring-boot:run
+```
+
+Verifica el estado del servicio y la base de datos en `http://localhost:8081/health`.
+
+### 4. Abrir el cliente web (`front-end/`)
+
+En una nueva terminal desde la raíz del repositorio, sirve la carpeta `front-end/` en el puerto `5500` (habilitado en CORS):
+
+**Windows / Linux con Python:**
+```bash
+python -m http.server 5500 --directory front-end
+```
+
+*(O usando Node.js: `npx serve front-end -l 5500`).*
+
+Luego abre tu navegador en:
+👉 **[http://localhost:5500/](http://localhost:5500/)**
+
+---
+
+## 🌐 Endpoints de la API Spring Boot (`http://localhost:8081`)
+
+| Método y Ruta | Descripción | Códigos HTTP |
+| :--- | :--- | :--- |
+| `GET /health` | Verifica estado del servicio y conectividad con PostgreSQL | `200`, `500` |
+| `GET /api/aprendices` | Lista todos los aprendices ordenados por `id` | `200` |
+| `GET /api/aprendices/{id}` | Consulta un aprendiz por `id` | `200`, `400`, `404` |
+| `GET /api/aprendices/buscar?texto=...` | Búsqueda `@Query` por `nombres`, `apellidos` o `documento` | `200`, `400` |
+| `POST /api/aprendices` | Registra un nuevo aprendiz validando campos y documento único | `201`, `400` |
+| `PUT /api/aprendices/{id}` | Actualiza los datos de un aprendiz existente | `200`, `400`, `404` |
+| `PATCH /api/aprendices/{id}` | Alterna el estado `Activo` / `Inactivo` de un aprendiz | `200`, `400`, `404` |
+| `DELETE /api/aprendices/{id}` | Elimina un aprendiz por `id` | `200`, `404` |
+| `GET /api/programas` | Lista todos los programas formativos | `200` |
+| `GET /api/programas/{id}` | Consulta un programa por `id` | `200`, `400`, `404` |
+| `POST /api/programas` | Crea un programa (`nivel`: `Técnico` o `Tecnólogo`) | `201`, `400` |
+| `PUT /api/programas/{id}` | Actualiza un programa existente | `200`, `400`, `404` |
+| `DELETE /api/programas/{id}` | Elimina un programa por `id` | `200`, `404` |
+
+---
+
+## 🧪 Evidencias de Migración Spring Boot + PostgreSQL (Verificación E2E)
+
+1. **Pruebas automatizadas del backend (`.\mvnw.cmd test`):** `5/5` pruebas de integración aprobadas (`GestionAcademicaIntegrationTests`: `/health` 200 y 500, CRUD de `Programa`, CRUD + búsqueda `@Query` por nombres/apellidos/documento de `Aprendiz`, validación 400/404 y preflight CORS).
+2. **Persistencia tras reinicio:** Se creó y editó desde el navegador el aprendiz `1099887766` (`Camila Andrea Mendoza Salas`, `Bogotá D.C.`), se reinició completamente Spring Boot y se verificó su permanencia en PostgreSQL (`gestion_academica_pgdata`).
+3. **Navegador sin errores CORS (`http://localhost:5500` → `http://localhost:8081`):** `0` errores de consola y `0` errores de red en creación, edición y búsqueda en vivo.
+
+#### Contenedor PostgreSQL activo, respuesta de `/health` y consulta `psql`
+![Contenedor PostgreSQL activo, /health y registros en base](docs/images/docker-postgres-evidencia.png)
+
+#### Respuesta JSON del endpoint `/health`
+![Respuesta JSON de /health](docs/images/springboot-health.png)
+
+#### Creación y edición de aprendiz desde `front-end/` (CORS + PostgreSQL)
+![Operación CRUD de Aprendices en navegador](docs/images/springboot-ui-crud.png)
+
+#### Búsqueda parametrizada (`GET /api/aprendices/buscar?texto=...`) desde la interfaz
+![Búsqueda por @Query en navegador](docs/images/springboot-ui-busqueda.png)
+
+#### Gestión de Programas conectada a PostgreSQL
+![Módulo de Programas en navegador](docs/images/springboot-ui-programas.png)
+
+---
+
+## 📦 Empaquetado para Entrega (ZIP limpio)
+
+Si generas un archivo `.zip` para entrega, excluye `.env`, `node_modules/`, `target/` y `backend/target/`:
+
+```powershell
+# Ejemplo en PowerShell excluyendo secretos y artefactos generados
+Compress-Archive -Path backend\src, backend\pom.xml, backend\mvnw, backend\mvnw.cmd, backend\.mvn, front-end, public, docs, docker-compose.yml, .env.example, .gitignore, db.json, package.json, README.md, CHANGELOG.md, CONTRIBUTING.md -DestinationPath entrega-servidor-web-capas.zip -Force
+```
+
+---
+
+## 📥 Modo Legacy Original (`json-server` sobre `db.json`)
+
+Se conservan intactos `db.json`, `package.json` y `public/` para los módulos heredados (`cursos`, `instructores`, `matriculas`, `calificaciones`).
 
 Sigue estos sencillos pasos para clonar y ejecutar el proyecto localmente:
 
@@ -82,20 +217,30 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 
 ```text
 servidor-web-json/
-├── .gitignore          # Archivos excluidos del control de versiones (node_modules, package-lock.json, etc.)
+├── .env.example        # Plantilla de variables de entorno (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
+├── .gitignore          # Exclusiones: .env, node_modules/, target/, temporales de IDE
 ├── CHANGELOG.md        # Registro histórico de cambios e intercambio entre ramas
 ├── CONTRIBUTING.md     # Flujo de ramas (develop, qa, main), Pull Requests y validación aislada
-├── db.json             # Base de datos JSON persistente
+├── docker-compose.yml  # Servicio PostgreSQL 16 con volumen persistente gestion_academica_pgdata
+├── backend/            # API REST Spring Boot 4 (Java 27) organizada por capas
+│   ├── mvnw / mvnw.cmd # Maven Wrapper multiplataforma (Windows / Linux)
+│   ├── pom.xml         # Dependencias Spring Web, Data JPA, Validation, PostgreSQL y H2 (test)
+│   └── src/
+│       ├── main/java/com/example/gestion_academica/
+│       │   ├── config/     # CorsConfig
+│       │   ├── controller/ # HealthController, AprendizController, ProgramaController, GlobalExceptionHandler
+│       │   ├── model/      # Entidades JPA Aprendiz y Programa
+│       │   ├── repository/ # Repositorios JPA + @Query buscarPorTexto
+│       │   └── service/    # AprendizService, ProgramaService, DataInitializer y excepciones
+│       └── test/           # Pruebas de integración (@SpringBootTest + MockMvc)
+├── front-end/          # Cliente web migrado a Spring Boot (HTML, CSS, api.js y app.js)
+├── db.json             # Base de datos JSON original (preservada para módulos heredados)
 ├── docs/
 │   ├── COMMITS.md      # Estándar de commits Conventional Commits y verificación
-│   └── images/         # Capturas reales de ejecución simultánea (navegador y terminal)
-├── package.json        # Configuración de scripts (json-server db.json) y dependencias
-├── public/             # Frontend servido en http://localhost:3000/
-│   ├── index.html      # Interfaz de usuario, modales y formularios
-│   ├── styles.css      # Estilos modernos, diseño responsivo y temas
-│   ├── api.js          # Módulo dedicado exclusivamente a peticiones HTTP (fetch)
-│   └── app.js          # Lógica de interfaz, validaciones e integridad referencial
-└── README.md           # Guía de instalación y documentación
+│   └── images/         # Capturas de ejecución (Docker/PostgreSQL, /health y UI web)
+├── package.json        # Scripts legacy de json-server
+├── public/             # Frontend original sobre json-server (preservado)
+└── README.md           # Guía de instalación, despliegue y evidencias
 ```
 
 ---

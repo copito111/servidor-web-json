@@ -10,12 +10,21 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
+Sin cambios pendientes por publicar.
+
+---
+
+## [1.3.1] - 2026-12-04
+
+Versión de corrección publicada en `main` (release [`v1.3.1`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.1)).
+
 ### Corregido (`fix` / `build` / `test` / `docs`)
-- `fix(api):` incorporación de [`DatabaseSchemaStateDetector`](backend/src/main/java/com/example/gestion_academica/service/DatabaseSchemaStateDetector.java) (`BeanPostProcessor` previo a `ddl-auto=update`) y ajuste en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) para distinguir bases recién creadas de bases existentes provenientes de `v1.3.0` sin `SEED_INICIAL_V1`, manteniendo vacías las tablas si ya existían vacías y preservando los registros existentes.
-- `fix(api):` ajuste previo en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) mediante la tabla de control [`SeedControl`](backend/src/main/java/com/example/gestion_academica/model/SeedControl.java) (`SEED_INICIAL_V1`) para que los datos de ejemplo se carguen una sola vez sobre una base nueva y no reaparezcan tras eliminar todos los aprendices o programas y reiniciar Spring Boot.
-- `build(test):` configuración automática de `-javaagent` de `byte-buddy-agent` en [`backend/pom.xml`](backend/pom.xml) (`maven-dependency-plugin` + `maven-surefire-plugin`) para ejecutar `.\mvnw.cmd test` sin advertencias de carga dinámica de Mockito ni argumentos manuales.
-- `test(api):` pruebas de integración (`GestionAcademicaIntegrationTests`, `7/7`) incluyendo regresión de actualización desde base `v1.3.0` existente vacía y verificación en PostgreSQL 16 + Docker Compose sobre los 3 casos aislados (base nueva, `v1.3.0` vacía y `v1.3.0` con datos).
-- `docs(readme):` actualización de [`README.md`](README.md) con los resultados de `.\mvnw.cmd test` (`7/7`), los 3 casos verificados en PostgreSQL y capturas reales en [`docs/images/`](docs/images).
+- `fix(api):` incorporación de [`DatabaseSchemaStateDetector`](backend/src/main/java/com/example/gestion_academica/service/DatabaseSchemaStateDetector.java) (`BeanPostProcessor` previo a `ddl-auto=update`) y ajuste en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) para distinguir bases recién creadas de bases existentes provenientes de `v1.3.0` sin `SEED_INICIAL_V1`, manteniendo vacías las tablas si ya existían vacías y preservando los registros existentes (`289f68c`).
+- `fix(api):` control persistente de carga inicial única en [`SeedControl`](backend/src/main/java/com/example/gestion_academica/model/SeedControl.java) (`SEED_INICIAL_V1`) para cargar los datos de ejemplo una sola vez sobre una base nueva y no reinsertarlos tras eliminar todos los aprendices o programas y reiniciar Spring Boot (`781947d`).
+- `build(test):` configuración automática de `-javaagent` de `byte-buddy-agent` en [`backend/pom.xml`](backend/pom.xml) (`maven-dependency-plugin` + `maven-surefire-plugin`) para ejecutar `.\mvnw.cmd test` sin advertencias de carga dinámica de Mockito ni argumentos manuales (`3ca9091`).
+- `test(api):` pruebas de integración (`GestionAcademicaIntegrationTests`, `7/7`) incluyendo regresión de actualización desde base `v1.3.0` existente vacía y verificación en PostgreSQL 16 + Docker Compose sobre los 3 casos aislados (base nueva, `v1.3.0` vacía y `v1.3.0` con datos) (`aaaf80d`).
+- `docs(repo):` actualización de [`README.md`](README.md) con estructura exacta del proyecto, resultados de `.\mvnw.cmd test` (`7/7`), los 3 casos verificados en PostgreSQL y capturas reales en [`docs/images/`](docs/images) (`a4a5676`, `69d7547`, `4223093`).
+- `chore(release):` sincronización de versión `1.3.1` en [`package.json`](package.json) y [`backend/pom.xml`](backend/pom.xml) y registro de `PR #23`–`PR #31` y release [`v1.3.1`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.1).
 
 ---
 
@@ -119,6 +128,8 @@ Esta tabla registra cada promoción o intercambio de cambios entre las ramas ofi
 | 2026-12-03 | `develop` ↔ `qa` ↔ `main` | `main` | [`PR #7`–`PR #16`](https://github.com/copito111/servidor-web-json/pull/16) (`469ca32`) / [`v1.2.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.2.0) | Validación instantánea en 6 módulos, reglas numéricas estrictas con ceros iniciales, remapeo de IDs y rollback en Centro JSON y publicación de `v1.2.0`. | `copito111` | Ninguno | PRs `#7`–`#16` (`verified: true`) y release `v1.2.0` verificados bajo `copito111`. |
 | 2026-12-04 | `develop` | `qa` | [`PR #18`](https://github.com/copito111/servidor-web-json/pull/18) (`e64bc89`) | Promoción de migración por capas Spring Boot + PostgreSQL (`7d00c26`..`00e9e9b`, `PR #17`), búsqueda `@Query`, `/health`, `front-end/` con CORS y evidencias. | `copito111` | Ninguno | PR y merge `e64bc89` (`verified: true`); `5/5` pruebas aisladas en `git worktree` de `qa`. |
 | 2026-12-04 | `qa` | `main` | [`PR #19`](https://github.com/copito111/servidor-web-json/pull/19) (`854ae1c`) / [`v1.3.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.0) | Promoción a producción de Spring Boot + PostgreSQL + `front-end/` tras validación aprobada en `qa` y publicación del release oficial `v1.3.0`. | `copito111` | Ninguno | PR, merge `854ae1c` (`verified: true`), E2E Playwright/Docker y release `v1.3.0` bajo `copito111`. |
+| 2026-12-04 | `develop` ↔ `qa` ↔ `main` | `main` | [`PR #23`–`PR #31`](https://github.com/copito111/servidor-web-json/pull/31) (`0450e07`) | Actualización de estructura en `README.md`, semilla única (`seed_control`), agente Mockito en `pom.xml`, detección de esquema `DatabaseSchemaStateDetector` y verificación de 3 casos en PostgreSQL. | `copito111` | Ninguno | PRs `#23`–`#31` (`verified: true`), `7/7` pruebas aisladas en `qa` y 3 casos PostgreSQL aprobados. |
+| 2026-12-04 | `develop` → `qa` → `main` | `main` | [`v1.3.1`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.1) | Consolidación de `CHANGELOG.md` (`[1.3.1]`), sincronización de versión `1.3.1` en `package.json` y `backend/pom.xml` y publicación del release `v1.3.1`. | `copito111` | Ninguno | Validación aislada en `qa` (`7/7`), PRs y release `v1.3.1` verificados bajo `copito111`. |
 
 ---
 
@@ -148,4 +159,4 @@ Estado verificado sobre el repositorio local (`C:\Users\ctama\Desktop\servidor-w
 | `da85f2a` | 2026-12-02 | `chore(config): agregar .gitignore y configuracion base en package.json` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
 | `36a3374` | 2026-12-02 | `Initial commit` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
 
-> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`–`#19`+) y releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`) pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).
+> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`–`#31`+) y releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`, `v1.3.1`) pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).

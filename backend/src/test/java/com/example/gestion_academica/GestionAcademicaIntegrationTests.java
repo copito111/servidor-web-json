@@ -3,6 +3,8 @@ package com.example.gestion_academica;
 import com.example.gestion_academica.controller.HealthController;
 import com.example.gestion_academica.repository.AprendizRepository;
 import com.example.gestion_academica.repository.ProgramaRepository;
+import com.example.gestion_academica.repository.SeedControlRepository;
+import com.example.gestion_academica.service.DataInitializer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -51,6 +53,9 @@ class GestionAcademicaIntegrationTests {
     private ProgramaRepository programaRepository;
 
     @Autowired
+    private SeedControlRepository seedControlRepository;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     private MockMvc mockMvc;
@@ -60,6 +65,7 @@ class GestionAcademicaIntegrationTests {
         mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext).build();
         aprendizRepository.deleteAll();
         programaRepository.deleteAll();
+        seedControlRepository.deleteAll();
     }
 
     @Test
@@ -271,5 +277,30 @@ class GestionAcademicaIntegrationTests {
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5500"));
+    }
+
+    @Test
+    void dataInitializerSeedsOnlyOnceAndKeepsEmptyTablesAfterDeletion() {
+        DataInitializer initializer = new DataInitializer(
+                programaRepository,
+                aprendizRepository,
+                seedControlRepository
+        );
+
+        // Primera inicialización sobre base nueva
+        initializer.run(null);
+        assertEquals(2, programaRepository.count());
+        assertEquals(3, aprendizRepository.count());
+
+        // El usuario elimina todos los registros de ambos módulos
+        aprendizRepository.deleteAll();
+        programaRepository.deleteAll();
+        assertEquals(0, aprendizRepository.count());
+        assertEquals(0, programaRepository.count());
+
+        // Al reiniciar (nueva ejecución de DataInitializer), no debe recargar datos de ejemplo
+        initializer.run(null);
+        assertEquals(0, aprendizRepository.count());
+        assertEquals(0, programaRepository.count());
     }
 }

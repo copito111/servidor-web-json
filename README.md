@@ -115,12 +115,21 @@ Luego abre tu navegador en:
 
 ## 🧪 Evidencias de Migración Spring Boot + PostgreSQL (Verificación E2E)
 
-1. **Pruebas automatizadas del backend (`.\mvnw.cmd test`):** `5/5` pruebas de integración aprobadas (`GestionAcademicaIntegrationTests`: `/health` 200 y 500, CRUD de `Programa`, CRUD + búsqueda `@Query` por nombres/apellidos/documento de `Aprendiz`, validación 400/404 y preflight CORS).
-2. **Persistencia tras reinicio:** Se creó y editó desde el navegador el aprendiz `1099887766` (`Camila Andrea Mendoza Salas`, `Bogotá D.C.`), se reinició completamente Spring Boot y se verificó su permanencia en PostgreSQL (`gestion_academica_pgdata`).
-3. **Navegador sin errores CORS (`http://localhost:5500` → `http://localhost:8081`):** `0` errores de consola y `0` errores de red en creación, edición y búsqueda en vivo.
+1. **Pruebas automatizadas del backend (`cd backend; .\mvnw.cmd test`):** `6/6` pruebas de integración aprobadas (`GestionAcademicaIntegrationTests`: `/health` 200 y 500, CRUD de `Programa`, CRUD + búsqueda `@Query` por nombres/apellidos/documento de `Aprendiz`, validación 400/404, preflight CORS y carga única de `DataInitializer`), ejecutadas sin argumentos manuales y con agente ByteBuddy/Mockito configurado en `pom.xml` (`0` advertencias de agente dinámico).
+2. **Verificación aislada en PostgreSQL + Docker Compose (`gestion_academica_isolated_db`, puerto `5435`):**
+   - **Semilla inicial única (`seed_control`):** al arrancar por primera vez sobre una base vacía, `DataInitializer` insertó los 2 programas y 3 aprendices iniciales y registró `SEED_INICIAL_V1` en `seed_control`.
+   - **CRUD y búsqueda desde el cliente web (`http://localhost:5500` → `http://localhost:8081`):** creación y edición del aprendiz `1099887766` (`Camila Andrea Mendoza Salas`, `Bogotá D.C.`), búsqueda en vivo vía `GET /api/aprendices/buscar?texto=Mendoza+Salas` (`1` resultado) y confirmación directa en PostgreSQL con `psql`, con `0` errores de consola y `0` errores CORS.
+   - **Persistencia tras reinicio #1:** tras reiniciar Spring Boot, el registro `1099887766` continuó guardado y consultable en PostgreSQL.
+   - **Eliminación total + reinicio #2:** tras eliminar todos los registros de `aprendices` (`0` filas) y `programas` (`0` filas) y reiniciar Spring Boot nuevamente, `DataInitializer` no reinsertó los datos de ejemplo y ambas listas permanecieron vacías tanto en PostgreSQL (`psql`) como en la interfaz web.
 
 #### Contenedor PostgreSQL activo, respuesta de `/health` y consulta `psql`
 ![Contenedor PostgreSQL activo, /health y registros en base](docs/images/docker-postgres-evidencia.png)
+
+#### Verificación aislada en PostgreSQL (tablas vacías tras eliminar todo y reiniciar)
+![Verificación aislada en PostgreSQL con seed_control](docs/images/postgres-aislado-evidencia.png)
+
+#### Interfaz web con listas vacías conservadas tras reiniciar Spring Boot
+![Listas vacías tras reiniciar Spring Boot](docs/images/postgres-listas-vacias-tras-reinicio.png)
 
 #### Respuesta JSON del endpoint `/health`
 ![Respuesta JSON de /health](docs/images/springboot-health.png)
@@ -224,9 +233,9 @@ servidor-web-json/
 │   │   │   ├── java/com/example/gestion_academica/
 │   │   │   │   ├── config/           # CorsConfig
 │   │   │   │   ├── controller/       # HealthController, AprendizController, ProgramaController, GlobalExceptionHandler
-│   │   │   │   ├── model/            # Entidades JPA Aprendiz y Programa
-│   │   │   │   ├── repository/       # Repositorios JPA + @Query buscarPorTexto
-│   │   │   │   ├── service/          # AprendizService, ProgramaService, DataInitializer y excepciones
+│   │   │   │   ├── model/            # Entidades JPA Aprendiz, Programa y SeedControl
+│   │   │   │   ├── repository/       # Repositorios JPA (@Query buscarPorTexto y SeedControlRepository)
+│   │   │   │   ├── service/          # AprendizService, ProgramaService, DataInitializer (seed único) y excepciones
 │   │   │   │   └── GestionAcademicaApplication.java
 │   │   │   └── resources/
 │   │   │       └── application.properties

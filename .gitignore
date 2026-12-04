@@ -1,5 +1,39 @@
+# Node.js / json-server
 node_modules/
 package-lock.json
+
+# Entorno local (nunca versionar secretos)
+.env
+.env.local
+
+# Maven / Java build
+target/
+backend/target/
+build/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# Temporales de IDE (VS Code, IntelliJ, Eclipse/STS, NetBeans)
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+.springBeans
+.sts4-cache/
+.apt_generated/
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# Logs y sistema operativo
 *.log
 .DS_Store
 Thumbs.db

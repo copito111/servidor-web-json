@@ -10,22 +10,37 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
-### Agregado (`feat`)
-- `feat(api):` migración de los módulos `aprendices` y `programas` hacia una API REST por capas en Spring Boot (`backend/` con `model`, `repository`, `service`, `controller` y `config`) conectada a PostgreSQL mediante Spring Data JPA.
-- `feat(api):` implementación de `GET /health` con verificación de conexión a PostgreSQL, CRUD completo para `/api/aprendices` y `/api/programas`, soporte `PATCH /api/aprendices/{id}` y búsqueda parametrizada `GET /api/aprendices/buscar?texto=...` mediante `@Query` por `nombres`, `apellidos` o `documento`, con manejo global de errores HTTP (`200`, `201`, `400`, `404`, `500`).
-- `feat(ui):` integración del cliente web en `front-end/` (`index.html`, `styles.css`, `api.js`, `app.js`) consumiendo Spring Boot por HTTP con configuración CORS para orígenes locales distintos y mensajes claros ante errores de validación o red.
+Sin cambios pendientes por publicar.
 
-### Configurado y Documentado (`chore` / `test` / `docs`)
-- `chore(config):` incorporación de `docker-compose.yml` para PostgreSQL (`postgres:16-alpine`) con volumen persistente propio (`gestion_academica_pgdata` en puerto `5434`), `.env.example`, `.env` local y actualización de `.gitignore` (`.env`, `node_modules/`, `target/`, temporales de IDE).
-- `test(api):` pruebas de integración automatizadas (`GestionAcademicaIntegrationTests`) cubriendo `/health`, CRUD, búsqueda `@Query`, códigos HTTP y CORS.
-- `docs(repo):` actualización de [`README.md`](README.md) con comandos para `.env`, Docker Compose, Spring Boot en Windows/Linux, apertura de `front-end/` y capturas reales de verificación en [`docs/images/`](docs/images).
+---
+
+## [1.3.0] - 2026-12-04
+
+Versión publicada en `main` (`854ae1c` + actualización de release `v1.3.0`, release [`v1.3.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.0)).
+
+### Agregado (`feat`)
+- `feat(api):` migración de los módulos `aprendices` y `programas` hacia una API REST por capas en Spring Boot (`backend/` con `model`, `repository`, `service`, `controller` y `config`) conectada a PostgreSQL mediante Spring Data JPA (`a66ed5f`, `ff5c71e`).
+- `feat(api):` implementación de `GET /health` con verificación de conexión a PostgreSQL, CRUD completo para `/api/aprendices` y `/api/programas`, soporte `PATCH /api/aprendices/{id}` y búsqueda parametrizada `GET /api/aprendices/buscar?texto=...` mediante `@Query` por `nombres`, `apellidos` o `documento`, con manejo global de errores HTTP (`200`, `201`, `400`, `404`, `500`).
+- `feat(ui):` integración del cliente web en `front-end/` (`index.html`, `styles.css`, `api.js`, `app.js`) consumiendo Spring Boot por HTTP con configuración CORS para orígenes locales distintos y mensajes claros ante errores de validación o red (`2c45727`, `3955896`, `00e9e9b`).
+
+### Configurado, Pruebas y Documentación (`chore` / `test` / `docs`)
+- `chore(config):` incorporación de `docker-compose.yml` para PostgreSQL (`postgres:16-alpine`) con volumen persistente propio (`gestion_academica_pgdata` en puerto `5434`), `.env.example`, `.env` local y actualización de `.gitignore` (`.env`, `node_modules/`, `target/`, temporales de IDE) (`7d00c26`).
+- `test(api):` pruebas de integración automatizadas (`GestionAcademicaIntegrationTests`) cubriendo `/health`, CRUD, búsqueda `@Query`, códigos HTTP y CORS (`aad6392`).
+- `docs(repo):` actualización de [`README.md`](README.md) con comandos para `.env`, Docker Compose, Spring Boot en Windows/Linux, apertura de `front-end/` y capturas reales de verificación en [`docs/images/`](docs/images) (`5e18324`).
+- `chore(release):` sincronización de versión `1.3.0` en [`package.json`](package.json), [`backend/pom.xml`](backend/pom.xml) y registro en `CHANGELOG.md` de los intercambios `PR #17`, `PR #18`, `PR #19` y el release [`v1.3.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.0).
+
+---
+
+## [1.2.0] - 2026-12-03
+
+Versión publicada en `main` (`469ca32`, release [`v1.2.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.2.0)).
 
 ### Cambiado (`refactor` / `fix`)
-- `fix(validacion):` restricción estrictamente numérica para documentos de aprendices e instructores (`3` a `11` dígitos), teléfonos (`7` a `15` dígitos sin espacios ni símbolos) y códigos de programas (`2` a `20` dígitos) manteniendo prevención de duplicados y preservación de ceros iniciales en formularios, edición y Centro JSON.
+- `fix(validacion):` restricción estrictamente numérica para documentos de aprendices e instructores (`3` a `11` dígitos), teléfonos (`7` a `15` dígitos sin espacios ni símbolos) y códigos de programas (`2` a `20` dígitos) manteniendo prevención de duplicados y preservación de ceros iniciales en formularios, edición y Centro JSON (`b78728e`, `2f7bf79`).
 - `docs(readme):` registro de pruebas aisladas con ceros iniciales y reporte de compatibilidad sin modificación automática sobre [`db.json`](db.json).
 
 ### Agregado (`feat`)
-- `feat(ui):` validación instantánea en los seis módulos (`setupInstantFieldValidation`, `FORM_CONFIGS`) mostrando y retirando mensajes de error debajo de cada campo en tiempo real (`input`, `paste`, `change`) sin abandonar el campo ni presionar Guardar.
+- `feat(ui):` validación instantánea en los seis módulos (`setupInstantFieldValidation`, `FORM_CONFIGS`) mostrando y retirando mensajes de error debajo de cada campo en tiempo real (`input`, `paste`, `change`) sin abandonar el campo ni presionar Guardar (`de5046f`, `37e9bc5`).
 - `feat(validacion):` reglas centralizadas (`VALIDATION_RULES`, `FIELD_VALIDATORS`, `validateCollectionRecord`) para nombres, apellidos, documentos, teléfonos, ciudades, especialidades y códigos con longitudes, formatos, límites numéricos, rechazo de valores de solo símbolos/incoherentes y bloqueo de fechas futuras o edad menor a 12 años.
 - `feat(centro-json):` mecanismo de recuperación ante fallos parciales mediante rollback compensatorio en orden inverso (`rollbackCreatedRecords`) y reporte diagnóstico (`ROLLED_BACK` / `PARTIAL_FAILURE`) en la interfaz.
 - `feat(validacion):` validación estricta de esquema (`COLLECTION_SCHEMAS`, `validateSchemaAndTypes`, `parseStrictInteger`, `parseStrictFloat`) rechazando campos desconocidos, tipos incorrectos, fechas de calendario inválidas y valores fuera de catálogo.
@@ -33,11 +48,11 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ### Corregido (`fix`)
 - `fix(calificaciones):` prevención de calificaciones duplicadas por matrícula tanto desde el formulario (`saveCalificacion`) como desde el Centro JSON (`validateCalificacionData`, `validateImportBatch`).
-- `fix(centro-json):` orden topológico de importación (`IMPORT_ORDER`) y remapeo dinámico de identificadores (`idMap`, `remapOperationForeignKeys`) para preservar relaciones válidas entre registros nuevos creados dentro de un mismo lote.
+- `fix(centro-json):` orden topológico de importación (`IMPORT_ORDER`) y remapeo dinámico de identificadores (`idMap`, `remapOperationForeignKeys`) para preservar relaciones válidas entre registros nuevos creados dentro de un mismo lote (`a692646`).
 - `fix(validacion):` sincronización obligatoria con el servidor (`syncStateFromServer`) antes de validar formularios o importaciones masivas, evitando documentos duplicados con datos desactualizados o dentro del mismo lote JSON.
 
 ### Mantenimiento y Documentación (`chore` / `docs`)
-- `docs(readme):` incorporación de capturas reales del aplicativo en el navegador (`docs/images/app-navegador.png`, `app-aprendices-patch.png`, `app-prueba-404.png`) y de la terminal del servidor (`docs/images/servidor-terminal.png`), junto con las evidencias de pruebas de remapeo, rollback y validación de tipos.
+- `docs(readme):` incorporación de capturas reales del aplicativo en el navegador (`docs/images/app-navegador.png`, `app-aprendices-patch.png`, `app-prueba-404.png`) y de la terminal del servidor (`docs/images/servidor-terminal.png`), junto con las evidencias de pruebas de remapeo, rollback y validación de tipos (`6a845cf`, `b854f8a`).
 - `docs(readme):` inclusión explícita del método `PATCH` en [`README.md`](README.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) y [`docs/COMMITS.md`](docs/COMMITS.md), junto con evidencias reales de ejecución, logs del servidor y persistencia en [`db.json`](db.json).
 - `chore(release):` sincronización de `"version": "1.1.0"` en [`package.json`](package.json) y registro oficial en `CHANGELOG.md` de los intercambios `PR #3`, `PR #4`, `PR #5`, `PR #6` y el release [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0).
 
@@ -96,6 +111,9 @@ Esta tabla registra cada promoción o intercambio de cambios entre las ramas ofi
 | 2026-12-02 | `qa` | `main` | [`PR #4`](https://github.com/copito111/servidor-web-json/pull/4) (`e88e06b`) | Sincronización de `CHANGELOG.md` en `main` tras validación en entorno aislado sobre `qa`. | `copito111` | Ninguno | PR y merge `e88e06b` (`verified: true`) bajo `copito111`. |
 | 2026-12-02 | `develop` | `qa` | [`PR #5`](https://github.com/copito111/servidor-web-json/pull/5) (`a46dea0`) | Desacoplamiento en `public/api.js` (`0616f24`), renombrado a `db.json` (`77c528b`, `8d22734`), `PATCH` de estado, códigos HTTP, prueba `404` e integridad referencial (`bebd424`) y docs (`d5003e4`). | `copito111` | Ninguno | PR y merge `a46dea0` (`verified: true`); 9 pruebas aisladas aprobadas (puerto `3100`). |
 | 2026-12-02 | `qa` | `main` | [`PR #6`](https://github.com/copito111/servidor-web-json/pull/6) (`d9c3fd9`) / [`v1.1.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.1.0) | Promoción a producción tras validación aprobada en entorno aislado sobre `qa` y publicación del release oficial `v1.1.0`. | `copito111` | Ninguno | PR, merge `d9c3fd9` (`verified: true`) y release `v1.1.0` verificados bajo `copito111`. |
+| 2026-12-03 | `develop` ↔ `qa` ↔ `main` | `main` | [`PR #7`–`PR #16`](https://github.com/copito111/servidor-web-json/pull/16) (`469ca32`) / [`v1.2.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.2.0) | Validación instantánea en 6 módulos, reglas numéricas estrictas con ceros iniciales, remapeo de IDs y rollback en Centro JSON y publicación de `v1.2.0`. | `copito111` | Ninguno | PRs `#7`–`#16` (`verified: true`) y release `v1.2.0` verificados bajo `copito111`. |
+| 2026-12-04 | `develop` | `qa` | [`PR #18`](https://github.com/copito111/servidor-web-json/pull/18) (`e64bc89`) | Promoción de migración por capas Spring Boot + PostgreSQL (`7d00c26`..`00e9e9b`, `PR #17`), búsqueda `@Query`, `/health`, `front-end/` con CORS y evidencias. | `copito111` | Ninguno | PR y merge `e64bc89` (`verified: true`); `5/5` pruebas aisladas en `git worktree` de `qa`. |
+| 2026-12-04 | `qa` | `main` | [`PR #19`](https://github.com/copito111/servidor-web-json/pull/19) (`854ae1c`) / [`v1.3.0`](https://github.com/copito111/servidor-web-json/releases/tag/v1.3.0) | Promoción a producción de Spring Boot + PostgreSQL + `front-end/` tras validación aprobada en `qa` y publicación del release oficial `v1.3.0`. | `copito111` | Ninguno | PR, merge `854ae1c` (`verified: true`), E2E Playwright/Docker y release `v1.3.0` bajo `copito111`. |
 
 ---
 
@@ -125,4 +143,4 @@ Estado verificado sobre el repositorio local (`C:\Users\ctama\Desktop\servidor-w
 | `da85f2a` | 2026-12-02 | `chore(config): agregar .gitignore y configuracion base en package.json` | `copito111 <ctamayo959@gmail.com>` | `copito111` | Ninguno | No firmado (`unsigned`) |
 | `36a3374` | 2026-12-02 | `Initial commit` | `Camilo Tamayo <ctamayo959@gmail.com>` | `copito111` | Ninguno | `Verified` (`web-flow`) |
 
-> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`–`#6`) y releases (`v1.0.0`, `v1.1.0`) pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).
+> **Nota de auditoría:** Todos los commits, Pull Requests (`#1`–`#19`+) y releases (`v1.0.0`, `v1.1.0`, `v1.2.0`, `v1.3.0`) pertenecen a la cuenta `copito111` en GitHub sin coautores. Para que los próximos commits creados desde el equipo local muestren también la insignia **`Verified`** en GitHub, configura la firma SSH/GPG local indicada en [`docs/COMMITS.md`](docs/COMMITS.md).

@@ -115,15 +115,18 @@ Luego abre tu navegador en:
 
 ## 🧪 Evidencias de Migración Spring Boot + PostgreSQL (Verificación E2E)
 
-1. **Pruebas automatizadas del backend (`cd backend; .\mvnw.cmd test`):** `6/6` pruebas de integración aprobadas (`GestionAcademicaIntegrationTests`: `/health` 200 y 500, CRUD de `Programa`, CRUD + búsqueda `@Query` por nombres/apellidos/documento de `Aprendiz`, validación 400/404, preflight CORS y carga única de `DataInitializer`), ejecutadas sin argumentos manuales y con agente ByteBuddy/Mockito configurado en `pom.xml` (`0` advertencias de agente dinámico).
-2. **Verificación aislada en PostgreSQL + Docker Compose (`gestion_academica_isolated_db`, puerto `5435`):**
-   - **Semilla inicial única (`seed_control`):** al arrancar por primera vez sobre una base vacía, `DataInitializer` insertó los 2 programas y 3 aprendices iniciales y registró `SEED_INICIAL_V1` en `seed_control`.
-   - **CRUD y búsqueda desde el cliente web (`http://localhost:5500` → `http://localhost:8081`):** creación y edición del aprendiz `1099887766` (`Camila Andrea Mendoza Salas`, `Bogotá D.C.`), búsqueda en vivo vía `GET /api/aprendices/buscar?texto=Mendoza+Salas` (`1` resultado) y confirmación directa en PostgreSQL con `psql`, con `0` errores de consola y `0` errores CORS.
-   - **Persistencia tras reinicio #1:** tras reiniciar Spring Boot, el registro `1099887766` continuó guardado y consultable en PostgreSQL.
-   - **Eliminación total + reinicio #2:** tras eliminar todos los registros de `aprendices` (`0` filas) y `programas` (`0` filas) y reiniciar Spring Boot nuevamente, `DataInitializer` no reinsertó los datos de ejemplo y ambas listas permanecieron vacías tanto en PostgreSQL (`psql`) como en la interfaz web.
+1. **Pruebas automatizadas del backend (`cd backend; .\mvnw.cmd test`):** `7/7` pruebas de integración aprobadas (`GestionAcademicaIntegrationTests`: `/health` 200 y 500, CRUD de `Programa`, CRUD + búsqueda `@Query` por nombres/apellidos/documento de `Aprendiz`, validación 400/404, preflight CORS, carga única de `DataInitializer` y regresión de actualización desde base `v1.3.0` existente vacía), ejecutadas sin argumentos manuales y con agente ByteBuddy/Mockito configurado en `pom.xml` (`0` advertencias de agente dinámico).
+2. **Verificación de los 3 casos de inicialización y actualización en bases aisladas con PostgreSQL 16 + Docker Compose:**
+   - **Caso 1 (`db_caso1_nueva`, base recién creada):** primer arranque insertó `3` aprendices y `2` programas y registró `SEED_INICIAL_V1`; tras eliminar todos los registros (`DELETE`) y reiniciar Spring Boot, `GET /api/aprendices` y `GET /api/programas` devolvieron `[]` (`0` filas en PostgreSQL).
+   - **Caso 2 (`db_caso2_v130_vacia`, base `v1.3.0` existente con ambas tablas vacías y sin `SEED_INICIAL_V1`):** `DatabaseSchemaStateDetector` detectó las tablas previas antes de `ddl-auto=update`; tras actualizar y reiniciar, `GET /api/aprendices` y `GET /api/programas` conservaron `0` registros y se registró `SEED_INICIAL_V1`.
+   - **Caso 3 (`db_caso3_v130_con_datos`, base `v1.3.0` existente con datos previos y sin `SEED_INICIAL_V1`):** tras actualizar, conservó únicamente el aprendiz `1055667788` y el programa `990011` existentes sin añadir registros de ejemplo.
+3. **Verificación E2E desde el cliente web (`http://localhost:5500` → `http://localhost:8081`):** creación y edición del aprendiz `1099887766` (`Camila Andrea Mendoza Salas`, `Bogotá D.C.`), búsqueda en vivo vía `GET /api/aprendices/buscar?texto=Mendoza+Salas` (`1` resultado) y confirmación directa en PostgreSQL con `psql`, con `0` errores de consola y `0` errores CORS.
 
 #### Contenedor PostgreSQL activo, respuesta de `/health` y consulta `psql`
 ![Contenedor PostgreSQL activo, /health y registros en base](docs/images/docker-postgres-evidencia.png)
+
+#### Verificación aislada de los 3 casos en PostgreSQL (base nueva, `v1.3.0` vacía y `v1.3.0` con datos)
+![Verificación de los 3 casos en PostgreSQL](docs/images/postgres-3-casos-actualizacion.png)
 
 #### Verificación aislada en PostgreSQL (tablas vacías tras eliminar todo y reiniciar)
 ![Verificación aislada en PostgreSQL con seed_control](docs/images/postgres-aislado-evidencia.png)
@@ -235,7 +238,7 @@ servidor-web-json/
 │   │   │   │   ├── controller/       # HealthController, AprendizController, ProgramaController, GlobalExceptionHandler
 │   │   │   │   ├── model/            # Entidades JPA Aprendiz, Programa y SeedControl
 │   │   │   │   ├── repository/       # Repositorios JPA (@Query buscarPorTexto y SeedControlRepository)
-│   │   │   │   ├── service/          # AprendizService, ProgramaService, DataInitializer (seed único) y excepciones
+│   │   │   │   ├── service/          # AprendizService, ProgramaService, DatabaseSchemaStateDetector, DataInitializer y excepciones
 │   │   │   │   └── GestionAcademicaApplication.java
 │   │   │   └── resources/
 │   │   │       └── application.properties

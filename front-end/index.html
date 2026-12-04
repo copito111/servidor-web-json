@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistema de Gestión Académica - Spring Boot &amp; PostgreSQL</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <!-- Header / Topbar -->
+  <header class="topbar">
+    <div class="brand">
+      <button id="btnToggleSidebar" class="btn-menu-toggle" aria-label="Abrir menú" title="Abrir menú">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 7v10c0 2 1.5 3 3.5 3h9c2 0 3.5-1 3.5-3V7c0-2-1.5-3-3.5-3h-9C5.5 4 4 5 4 7z"/>
+          <path d="M9 12h6m-6 4h4M9 8h6"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">Gestión Académica por Capas</h1>
+        <p class="brand-subtitle" id="brandSubtitle">API Spring Boot + PostgreSQL &middot; http://localhost:8081</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div id="serverStatus" class="status-badge checking">
+        <span class="status-dot"></span>
+        <span class="status-text">Comprobando /health...</span>
+      </div>
+      <button id="btnTest404" class="btn btn-warning btn-sm" onclick="runNotFoundTest()" title="Ejecutar prueba controlada de error 404 Not Found">
+        <span>Probar 404</span>
+      </button>
+      <button id="btnRefreshAll" class="btn btn-secondary btn-sm" title="Recargar datos desde PostgreSQL">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+        </svg>
+        <span>Sincronizar</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="app-layout">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="sidebar-brand-box">
+        <div class="sidebar-brand-logo">
+          <span>API</span>
+        </div>
+        <div style="flex: 1;">
+          <div class="sidebar-brand-name">Gestión Capas</div>
+          <div class="sidebar-brand-sub">Spring Boot + JPA</div>
+        </div>
+        <button id="btnCloseSidebar" class="btn-close-sidebar" aria-label="Cerrar menú">&times;</button>
+      </div>
+
+      <div class="sidebar-status-pill">
+        <span class="status-dot"></span>
+        <span id="sidebarStatusText">Comprobando conexión...</span>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="9"/>
+            <rect x="14" y="3" width="7" height="5"/>
+            <rect x="14" y="12" width="7" height="9"/>
+            <rect x="3" y="16" width="7" height="5"/>
+          </svg>
+          <span>Resumen</span>
+        </button>
+
+        <div class="sidebar-heading">MÓDULOS MIGRADOS</div>
+
+        <button class="nav-item" data-tab="programas">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span>Programas</span>
+          <span class="badge" id="countBadgeProgramas">0</span>
+        </button>
+
+        <button class="nav-item active" data-tab="aprendices">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87m-4-12a4 4 0 0 1 0 7.75"/>
+          </svg>
+          <span>Aprendices</span>
+          <span class="badge" id="countBadgeAprendices">0</span>
+        </button>
+
+        <div class="sidebar-heading">INSPECCIÓN API</div>
+
+        <button class="nav-item nav-item-centro" data-tab="centro-json">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="16 18 22 12 16 6"/>
+            <polyline points="8 6 2 12 8 18"/>
+          </svg>
+          <span>Centro JSON</span>
+          <span class="pill-api">REST</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-file-info">
+          <span class="file-label">Motor persistencia:</span>
+          <code class="file-name">PostgreSQL</code>
+        </div>
+        <button class="btn-sidebar-download" onclick="downloadCurrentJson()">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Descargar JSON
+        </button>
+      </div>
+    </aside>
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+
+    <!-- Main Content Area -->
+    <main class="content-container">
+
+      <!-- TAB: DASHBOARD -->
+      <section id="tab-dashboard" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Resumen del Sistema</h2>
+            <p class="section-desc">Métricas en tiempo real sincronizadas con Spring Boot y PostgreSQL</p>
+          </div>
+          <button class="btn btn-primary" onclick="openModal('modalAprendiz')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nuevo Aprendiz
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-icon icon-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <div class="stat-data">
+              <span class="stat-value" id="statAprendices">0</span>
+              <span class="stat-label">Total Aprendices</span>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon icon-emerald">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </div>
+            <div class="stat-data">
+              <span class="stat-value" id="statProgramas">0</span>
+              <span class="stat-label">Programas Formativos</span>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon icon-amber">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+            <div class="stat-data">
+              <span class="stat-value" id="statAprendicesActivos">0</span>
+              <span class="stat-label">Aprendices Activos</span>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-icon icon-purple">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+            </div>
+            <div class="stat-data">
+              <span class="stat-value" id="statHealthStatus">--</span>
+              <span class="stat-label">Estado /health</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="dashboard-columns">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Últimos Aprendices Registrados</h3>
+              <button class="btn-link" onclick="switchTab('aprendices')">Ver todos &rarr;</button>
+            </div>
+            <div class="card-body">
+              <div id="dashboardRecentAprendices" class="list-compact">
+                <div class="loader-spinner"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Programas Registrados</h3>
+              <button class="btn-link" onclick="switchTab('programas')">Ver todos &rarr;</button>
+            </div>
+            <div class="card-body">
+              <div id="dashboardRecentProgramas" class="list-compact">
+                <div class="loader-spinner"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: APRENDICES -->
+      <section id="tab-aprendices" class="tab-pane active">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Gestión de Aprendices</h2>
+            <p class="section-desc">Crea, busca por nombres, apellidos o documento (<code>@Query</code>), edita y elimina aprendices en PostgreSQL</p>
+          </div>
+          <button class="btn btn-primary" id="btnNuevoAprendiz" onclick="openModal('modalAprendiz')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Agregar Aprendiz
+          </button>
+        </div>
+
+        <div class="filter-bar">
+          <div class="search-input-wrap">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="searchAprendiz" placeholder="Buscar en servidor por nombres, apellidos o documento..." oninput="filterAprendices()">
+          </div>
+          <select id="filterEstadoAprendiz" onchange="filterAprendices()" class="select-control">
+            <option value="">Todos los estados</option>
+            <option value="Activo">Activo</option>
+            <option value="Inactivo">Inactivo</option>
+          </select>
+        </div>
+
+        <div class="table-card">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Documento</th>
+                <th>Nombre Completo</th>
+                <th>Contacto</th>
+                <th>Ciudad</th>
+                <th>Estado</th>
+                <th style="text-align: right;">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyAprendices">
+              <tr><td colspan="6" class="text-center"><div class="loader-spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: PROGRAMAS -->
+      <section id="tab-programas" class="tab-pane">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Programas de Formación</h2>
+            <p class="section-desc">Listado de programas Técnicos y Tecnólogos almacenados en PostgreSQL</p>
+          </div>
+          <button class="btn btn-primary" id="btnNuevoPrograma" onclick="openModal('modalPrograma')">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Nuevo Programa
+          </button>
+        </div>
+
+        <div class="programs-grid" id="gridProgramas">
+          <div class="loader-spinner"></div>
+        </div>
+      </section>
+
+      <!-- TAB: CENTRO JSON (INSPECCIÓN REST) -->
+      <section id="tab-centro-json" class="tab-pane">
+        <div class="section-header json-center-header">
+          <div>
+            <h2 class="section-title">Centro JSON (API Spring Boot)</h2>
+            <p class="section-desc">Consulta las respuestas JSON de <code>/health</code>, <code>/api/aprendices</code> y <code>/api/programas</code> o envía registros por HTTP</p>
+          </div>
+          <div class="header-actions-right">
+            <span class="update-clock" id="clockUpdated">Actualizado --:--:--</span>
+            <button class="btn btn-outline" onclick="downloadCurrentJson()" title="Descargar JSON">
+              Descargar JSON
+            </button>
+            <button class="btn btn-emerald" onclick="reloadJsonCenter()" title="Recargar desde Spring Boot">
+              Recargar API
+            </button>
+          </div>
+        </div>
+
+        <div class="json-center-grid">
+          <div class="json-card">
+            <div class="json-card-header">
+              <h3 class="json-card-title">Consultar Endpoints</h3>
+              <div class="card-action-btns">
+                <button class="btn btn-secondary btn-sm" onclick="copyViewerJson()">Copiar</button>
+                <button class="btn btn-secondary btn-sm" onclick="downloadViewerJson()">Descargar</button>
+              </div>
+            </div>
+
+            <div class="json-card-controls">
+              <select id="viewerEndpoint" class="select-control" onchange="fetchViewerData(true)">
+                <option value="all">Resumen completo (/api/aprendices + /api/programas)</option>
+                <option value="health">Salud del servicio (/health)</option>
+                <option value="aprendices">Aprendices (/api/aprendices)</option>
+                <option value="programas">Programas (/api/programas)</option>
+              </select>
+
+              <input type="text" id="viewerFilter" class="input-control" placeholder="Para aprendices: texto=... (búsqueda @Query)" onkeydown="if(event.key==='Enter') fetchViewerData(true)">
+
+              <button class="btn btn-emerald btn-sm" onclick="fetchViewerData(true)">
+                Consultar
+              </button>
+            </div>
+
+            <div class="code-container">
+              <pre class="code-block" id="jsonViewerDisplay"><code>// Consultando datos...</code></pre>
+            </div>
+          </div>
+
+          <div class="json-card">
+            <div class="json-card-header">
+              <h3 class="json-card-title">Enviar JSON a Spring Boot</h3>
+              <div class="card-action-btns">
+                <input type="file" id="fileJsonUpload" accept=".json" style="display: none;" onchange="handleFileUpload(event)">
+                <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fileJsonUpload').click()">Cargar .json</button>
+              </div>
+            </div>
+
+            <div class="json-card-controls">
+              <select id="feedTarget" class="select-control">
+                <option value="aprendices">Aprendices (POST /api/aprendices)</option>
+                <option value="programas">Programas (POST /api/programas)</option>
+              </select>
+
+              <button class="btn btn-secondary btn-sm" onclick="loadDbIntoEditor()">Cargar actuales</button>
+            </div>
+
+            <div class="template-pills-row">
+              <button class="pill-btn pill-format" onclick="formatEditorJson()">Formatear</button>
+              <button class="pill-btn" onclick="loadTemplate('aprendices')">Plantilla aprendiz</button>
+              <button class="pill-btn" onclick="loadTemplate('programas')">Plantilla programa</button>
+            </div>
+
+            <div class="code-container editor-container">
+              <textarea id="jsonEditor" class="code-editor" spellcheck="false" placeholder="Escribe o pega aquí el código JSON..."></textarea>
+            </div>
+
+            <div class="editor-footer-actions">
+              <button class="btn btn-emerald" onclick="submitFeedJson()">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                Enviar JSON al Backend
+              </button>
+              <button class="btn btn-secondary btn-sm" onclick="clearEditorJson()">Limpiar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODALES ==================== -->
+
+  <!-- MODAL: APRENDIZ -->
+  <div id="modalAprendiz" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalAprendizTitle">Registrar Nuevo Aprendiz</h3>
+        <button class="modal-close" onclick="closeModal('modalAprendiz')">&times;</button>
+      </div>
+      <form id="formAprendiz" onsubmit="saveAprendiz(event)" novalidate>
+        <input type="hidden" id="aprendizId">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="aprendizDoc">Documento *</label>
+            <input type="text" id="aprendizDoc" inputmode="numeric" required placeholder="Ej: 1004567890">
+          </div>
+          <div class="form-group">
+            <label for="aprendizEstado">Estado *</label>
+            <select id="aprendizEstado" required>
+              <option value="Activo">Activo</option>
+              <option value="Inactivo">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="aprendizNombres">Nombres *</label>
+            <input type="text" id="aprendizNombres" required placeholder="Ej: Carlos Alberto">
+          </div>
+          <div class="form-group">
+            <label for="aprendizApellidos">Apellidos *</label>
+            <input type="text" id="aprendizApellidos" required placeholder="Ej: Gómez Moreno">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="aprendizCorreo">Correo Electrónico *</label>
+            <input type="email" id="aprendizCorreo" required placeholder="correo@ejemplo.com">
+          </div>
+          <div class="form-group">
+            <label for="aprendizTelefono">Teléfono</label>
+            <input type="text" id="aprendizTelefono" inputmode="numeric" placeholder="3101234567">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="aprendizCiudad">Ciudad</label>
+            <input type="text" id="aprendizCiudad" placeholder="Ej: Neiva, Bogotá...">
+          </div>
+          <div class="form-group">
+            <label for="aprendizFechaNac">Fecha de Nacimiento</label>
+            <input type="date" id="aprendizFechaNac">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modalAprendiz')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveAprendiz">Guardar Aprendiz</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PROGRAMA -->
+  <div id="modalPrograma" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalProgramaTitle">Nuevo Programa</h3>
+        <button class="modal-close" onclick="closeModal('modalPrograma')">&times;</button>
+      </div>
+      <form id="formPrograma" onsubmit="savePrograma(event)" novalidate>
+        <input type="hidden" id="programaId">
+        <div class="form-group">
+          <label for="programaNombre">Nombre del Programa *</label>
+          <input type="text" id="programaNombre" required placeholder="Ej: Análisis y Desarrollo de Software">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="programaCodigo">Código *</label>
+            <input type="text" id="programaCodigo" required placeholder="Ej: 228106 o ADSO">
+          </div>
+          <div class="form-group">
+            <label for="programaNivel">Nivel de Formación *</label>
+            <select id="programaNivel" required>
+              <option value="Tecnólogo">Tecnólogo</option>
+              <option value="Técnico">Técnico</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="programaDuracion">Duración (Meses) *</label>
+            <input type="number" id="programaDuracion" required min="1" max="120" value="24">
+          </div>
+          <div class="form-group">
+            <label for="programaEstado">Estado</label>
+            <select id="programaEstado">
+              <option value="true">Activo</option>
+              <option value="false">Inactivo</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('modalPrograma')">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSavePrograma">Guardar Programa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

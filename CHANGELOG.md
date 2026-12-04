@@ -10,6 +10,16 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ## [Unreleased]
 
+### Agregado (`feat`)
+- `feat(api):` migración de los módulos `aprendices` y `programas` hacia una API REST por capas en Spring Boot (`backend/` con `model`, `repository`, `service`, `controller` y `config`) conectada a PostgreSQL mediante Spring Data JPA.
+- `feat(api):` implementación de `GET /health` con verificación de conexión a PostgreSQL, CRUD completo para `/api/aprendices` y `/api/programas`, soporte `PATCH /api/aprendices/{id}` y búsqueda parametrizada `GET /api/aprendices/buscar?texto=...` mediante `@Query` por `nombres`, `apellidos` o `documento`, con manejo global de errores HTTP (`200`, `201`, `400`, `404`, `500`).
+- `feat(ui):` integración del cliente web en `front-end/` (`index.html`, `styles.css`, `api.js`, `app.js`) consumiendo Spring Boot por HTTP con configuración CORS para orígenes locales distintos y mensajes claros ante errores de validación o red.
+
+### Configurado y Documentado (`chore` / `test` / `docs`)
+- `chore(config):` incorporación de `docker-compose.yml` para PostgreSQL (`postgres:16-alpine`) con volumen persistente propio (`gestion_academica_pgdata` en puerto `5434`), `.env.example`, `.env` local y actualización de `.gitignore` (`.env`, `node_modules/`, `target/`, temporales de IDE).
+- `test(api):` pruebas de integración automatizadas (`GestionAcademicaIntegrationTests`) cubriendo `/health`, CRUD, búsqueda `@Query`, códigos HTTP y CORS.
+- `docs(repo):` actualización de [`README.md`](README.md) con comandos para `.env`, Docker Compose, Spring Boot en Windows/Linux, apertura de `front-end/` y capturas reales de verificación en [`docs/images/`](docs/images).
+
 ### Cambiado (`refactor` / `fix`)
 - `fix(validacion):` restricción estrictamente numérica para documentos de aprendices e instructores (`3` a `11` dígitos), teléfonos (`7` a `15` dígitos sin espacios ni símbolos) y códigos de programas (`2` a `20` dígitos) manteniendo prevención de duplicados y preservación de ceros iniciales en formularios, edición y Centro JSON.
 - `docs(readme):` registro de pruebas aisladas con ceros iniciales y reporte de compatibilidad sin modificación automática sobre [`db.json`](db.json).

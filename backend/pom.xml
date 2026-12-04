@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.example</groupId>
 	<artifactId>gestion-academica</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.3.0</version>
 	<name>gestion-academica</name>
 	<description>API REST por capas para gestión de aprendices y programas con PostgreSQL</description>
 	<licenses>

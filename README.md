@@ -217,30 +217,49 @@ El servidor expone automáticamente los siguientes endpoints JSON para operacion
 
 ```text
 servidor-web-json/
-├── .env.example        # Plantilla de variables de entorno (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD)
-├── .gitignore          # Exclusiones: .env, node_modules/, target/, temporales de IDE
-├── CHANGELOG.md        # Registro histórico de cambios e intercambio entre ramas
-├── CONTRIBUTING.md     # Flujo de ramas (develop, qa, main), Pull Requests y validación aislada
-├── docker-compose.yml  # Servicio PostgreSQL 16 con volumen persistente gestion_academica_pgdata
-├── backend/            # API REST Spring Boot 4 (Java 27) organizada por capas
-│   ├── mvnw / mvnw.cmd # Maven Wrapper multiplataforma (Windows / Linux)
-│   ├── pom.xml         # Dependencias Spring Web, Data JPA, Validation, PostgreSQL y H2 (test)
-│   └── src/
-│       ├── main/java/com/example/gestion_academica/
-│       │   ├── config/     # CorsConfig
-│       │   ├── controller/ # HealthController, AprendizController, ProgramaController, GlobalExceptionHandler
-│       │   ├── model/      # Entidades JPA Aprendiz y Programa
-│       │   ├── repository/ # Repositorios JPA + @Query buscarPorTexto
-│       │   └── service/    # AprendizService, ProgramaService, DataInitializer y excepciones
-│       └── test/           # Pruebas de integración (@SpringBootTest + MockMvc)
-├── front-end/          # Cliente web migrado a Spring Boot (HTML, CSS, api.js y app.js)
-├── db.json             # Base de datos JSON original (preservada para módulos heredados)
+├── backend/                          # API REST Spring Boot 4 (Java 27) organizada por capas
+│   ├── .mvn/                         # Configuración del Maven Wrapper (wrapper/maven-wrapper.properties)
+│   ├── src/
+│   │   ├── main/
+│   │   │   ├── java/com/example/gestion_academica/
+│   │   │   │   ├── config/           # CorsConfig
+│   │   │   │   ├── controller/       # HealthController, AprendizController, ProgramaController, GlobalExceptionHandler
+│   │   │   │   ├── model/            # Entidades JPA Aprendiz y Programa
+│   │   │   │   ├── repository/       # Repositorios JPA + @Query buscarPorTexto
+│   │   │   │   ├── service/          # AprendizService, ProgramaService, DataInitializer y excepciones
+│   │   │   │   └── GestionAcademicaApplication.java
+│   │   │   └── resources/
+│   │   │       └── application.properties
+│   │   └── test/                     # Pruebas de integración (@SpringBootTest + MockMvc + H2)
+│   ├── target/                       # Compilados Maven (solo local; excluido en .gitignore)
+│   ├── .gitattributes                # Normalización de saltos de línea para mvnw / mvnw.cmd
+│   ├── mvnw                          # Maven Wrapper para Linux / macOS
+│   ├── mvnw.cmd                      # Maven Wrapper para Windows
+│   └── pom.xml                       # Dependencias Spring Web, Data JPA, Validation, PostgreSQL y H2 (test)
 ├── docs/
-│   ├── COMMITS.md      # Estándar de commits Conventional Commits y verificación
-│   └── images/         # Capturas de ejecución (Docker/PostgreSQL, /health y UI web)
-├── package.json        # Scripts legacy de json-server
-├── public/             # Frontend original sobre json-server (preservado)
-└── README.md           # Guía de instalación, despliegue y evidencias
+│   ├── images/                       # Capturas reales de ejecución (Docker/PostgreSQL, /health, UI web y json-server)
+│   └── COMMITS.md                    # Estándar de commits Conventional Commits y verificación
+├── front-end/                        # Cliente web migrado a Spring Boot (CORS + HTTP REST)
+│   ├── api.js                        # Capa dedicada a peticiones HTTP (fetch) hacia Spring Boot
+│   ├── app.js                        # Lógica de interfaz, validaciones y consumo de /api/aprendices y /api/programas
+│   ├── index.html                    # Interfaz HTML de Aprendices, Programas, Resumen y Centro JSON
+│   └── styles.css                    # Hojas de estilo y diseño responsivo
+├── node_modules/                     # Dependencias Node.js de json-server (solo local; excluido en .gitignore)
+├── public/                           # Frontend original sobre json-server (preservado)
+│   ├── api.js                        # Cliente HTTP original contra localhost:3000
+│   ├── app.js                        # Lógica original de los 6 módulos sobre db.json
+│   ├── index.html                    # Interfaz original de los 6 módulos
+│   └── styles.css                    # Estilos originales
+├── .env                              # Variables de entorno locales con credenciales (solo local; excluido en .gitignore)
+├── .env.example                      # Plantilla versionada de variables de entorno
+├── .gitignore                        # Exclusiones: .env, node_modules/, target/, package-lock.json, temporales IDE
+├── CHANGELOG.md                      # Registro histórico de versiones e intercambio entre ramas
+├── CONTRIBUTING.md                   # Flujo de ramas (develop, qa, main), Pull Requests y validación aislada
+├── db.json                           # Base de datos JSON original (preservada para módulos heredados)
+├── docker-compose.yml                # Servicio PostgreSQL 16 con volumen persistente gestion_academica_pgdata
+├── package-lock.json                 # Bloqueo local de dependencias npm (solo local; excluido en .gitignore)
+├── package.json                      # Scripts legacy de json-server y metadatos de versión
+└── README.md                         # Guía de instalación, despliegue y evidencias
 ```
 
 ---

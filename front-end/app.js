@@ -759,13 +759,13 @@ function openModal(modalId) {
   if (form && form.id) {
     clearFormValidationErrors(form.id);
   }
-  modal.classList.add('active');
+  modal.classList.add('open');
 }
 
 function closeModal(modalId) {
   const modal = document.getElementById(modalId);
   if (!modal) return;
-  modal.classList.remove('active');
+  modal.classList.remove('open');
 
   const form = modal.querySelector('form');
   if (form) {
@@ -781,6 +781,12 @@ function closeModal(modalId) {
     document.getElementById('modalProgramaTitle').textContent = 'Nuevo Programa';
   }
 }
+
+window.addEventListener('click', (e) => {
+  if (e.target.classList.contains('modal-overlay')) {
+    closeModal(e.target.id);
+  }
+});
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toastContainer');

@@ -11,10 +11,11 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 ## [Unreleased]
 
 ### Corregido (`fix` / `build` / `test` / `docs`)
-- `fix(api):` ajuste en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) mediante la tabla de control [`SeedControl`](backend/src/main/java/com/example/gestion_academica/model/SeedControl.java) (`SEED_INICIAL_V1`) para que los datos de ejemplo se carguen una sola vez sobre una base nueva y no reaparezcan tras eliminar todos los aprendices o programas y reiniciar Spring Boot.
+- `fix(api):` incorporación de [`DatabaseSchemaStateDetector`](backend/src/main/java/com/example/gestion_academica/service/DatabaseSchemaStateDetector.java) (`BeanPostProcessor` previo a `ddl-auto=update`) y ajuste en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) para distinguir bases recién creadas de bases existentes provenientes de `v1.3.0` sin `SEED_INICIAL_V1`, manteniendo vacías las tablas si ya existían vacías y preservando los registros existentes.
+- `fix(api):` ajuste previo en [`DataInitializer`](backend/src/main/java/com/example/gestion_academica/service/DataInitializer.java) mediante la tabla de control [`SeedControl`](backend/src/main/java/com/example/gestion_academica/model/SeedControl.java) (`SEED_INICIAL_V1`) para que los datos de ejemplo se carguen una sola vez sobre una base nueva y no reaparezcan tras eliminar todos los aprendices o programas y reiniciar Spring Boot.
 - `build(test):` configuración automática de `-javaagent` de `byte-buddy-agent` en [`backend/pom.xml`](backend/pom.xml) (`maven-dependency-plugin` + `maven-surefire-plugin`) para ejecutar `.\mvnw.cmd test` sin advertencias de carga dinámica de Mockito ni argumentos manuales.
-- `test(api):` nueva prueba de integración verificando la ejecución única de `DataInitializer` y verificación E2E completa en base aislada PostgreSQL + Docker Compose (CRUD web, búsqueda `@Query`, SQL `psql`, persistencia tras reinicio y preservación de listas vacías tras borrado total).
-- `docs(readme):` actualización de [`README.md`](README.md) con los resultados de `.\mvnw.cmd test` (`6/6`) y capturas reales de PostgreSQL en [`docs/images/`](docs/images).
+- `test(api):` pruebas de integración (`GestionAcademicaIntegrationTests`, `7/7`) incluyendo regresión de actualización desde base `v1.3.0` existente vacía y verificación en PostgreSQL 16 + Docker Compose sobre los 3 casos aislados (base nueva, `v1.3.0` vacía y `v1.3.0` con datos).
+- `docs(readme):` actualización de [`README.md`](README.md) con los resultados de `.\mvnw.cmd test` (`7/7`), los 3 casos verificados en PostgreSQL y capturas reales en [`docs/images/`](docs/images).
 
 ---
 
